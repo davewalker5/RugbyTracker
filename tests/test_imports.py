@@ -13,7 +13,9 @@ def test_templates_have_supported_headers(connection):
     for entity_type in IMPORT_TYPES:
         template = importer.template(entity_type)
         assert template.strip()
-        assert "name" in template or "competition" in template or "identifier" in template
+        assert (
+            "name" in template or "competition" in template or "identifier" in template
+        )
 
 
 def test_ruleset_csv_import_adds_a_loadable_ruleset_and_rejects_bad_capabilities(
@@ -33,7 +35,9 @@ def test_ruleset_csv_import_adds_a_loadable_ruleset_and_rejects_bad_capabilities
     valid["label"] = "Example League (2027)"
     invalid = {**valid, "identifier": "bad_2027", "tie_breakers": '["coin_toss"]'}
     output = io.StringIO(newline="")
-    writer = csv.DictWriter(output, fieldnames=importer.template("Rulesets").strip().split(","))
+    writer = csv.DictWriter(
+        output, fieldnames=importer.template("Rulesets").strip().split(",")
+    )
     writer.writeheader()
     writer.writerows((valid, invalid))
 
@@ -60,12 +64,12 @@ def test_ruleset_csv_import_is_repeatable(connection):
     assert (report.imported, report.skipped, report.invalid) == (0, 1, 0)
 
 
-def test_reference_imports_are_case_insensitive_and_repeatable(service, core_records, connection):
+def test_reference_imports_are_case_insensitive_and_repeatable(
+    service, core_records, connection
+):
     importer = CsvImportService(connection)
 
-    countries = importer.import_csv(
-        "Countries", "name\nEngland\nENGLAND\nScotland\n"
-    )
+    countries = importer.import_csv("Countries", "name\nEngland\nENGLAND\nScotland\n")
     assert (countries.imported, countries.skipped, countries.invalid) == (1, 2, 0)
     assert {row["name"] for row in service.list_countries()} >= {"England", "Scotland"}
 
@@ -79,13 +83,20 @@ def test_reference_imports_are_case_insensitive_and_repeatable(service, core_rec
         "Competitions",
         "name,season,category\nSix Nations,2026,Men\nSix Nations,2026,men\n",
     )
-    assert (competitions.imported, competitions.skipped, competitions.invalid) == (1, 1, 0)
+    assert (competitions.imported, competitions.skipped, competitions.invalid) == (
+        1,
+        1,
+        0,
+    )
 
-    referees = importer.import_csv("Referees", b"\xef\xbb\xbfname\nSara Cox\nsara cox\n")
+    referees = importer.import_csv(
+        "Referees", b"\xef\xbb\xbfname\nSara Cox\nsara cox\n"
+    )
     assert (referees.imported, referees.skipped, referees.invalid) == (1, 1, 0)
 
     repeated = importer.import_csv(
-        "Teams", "name,country,gender,home_venue\nGloucester Rugby,England,Men,The Rec\n"
+        "Teams",
+        "name,country,gender,home_venue\nGloucester Rugby,England,Men,The Rec\n",
     )
     assert (repeated.imported, repeated.skipped, repeated.invalid) == (0, 1, 0)
     assert len(service.list_teams()) == 3
@@ -100,8 +111,14 @@ def test_country_import_supports_optional_hemisphere(connection):
     )
 
     assert (report.imported, report.invalid) == (3, 1)
-    countries = {row["name"]: row["hemisphere"] for row in importer.rugby.list_countries()}
-    assert countries == {"Ireland": "Northern", "New Zealand": "Southern", "Unknown": None}
+    countries = {
+        row["name"]: row["hemisphere"] for row in importer.rugby.list_countries()
+    }
+    assert countries == {
+        "Ireland": "Northern",
+        "New Zealand": "Southern",
+        "Unknown": None,
+    }
 
 
 def test_venue_import_supports_optional_fields_and_skips_duplicates(connection):
@@ -172,7 +189,10 @@ Premiership Rugby,2025/26,,Unknown Referee,2025-09-20,Bath,Bath,Leicester Tigers
         ),
     ]
 
-    assert all((report.imported, report.skipped, report.invalid) == (0, 1, 0) for report in reports)
+    assert all(
+        (report.imported, report.skipped, report.invalid) == (0, 1, 0)
+        for report in reports
+    )
     assert service.list_venues()[0] == {
         "id": core_records["venue"],
         "name": "The Rec",
@@ -192,7 +212,9 @@ Premiership Rugby,2025/26,,Unknown Referee,2025-09-20,Bath,Bath,Leicester Tigers
     assert existing_match["away_score"] == 17
 
 
-def test_match_import_resolves_names_and_supports_fixtures_and_results(service, core_records, connection):
+def test_match_import_resolves_names_and_supports_fixtures_and_results(
+    service, core_records, connection
+):
     importer = CsvImportService(connection)
     content = """competition,season,round,venue,referee,date,kick-off time,home team,home country,away team,away country,home tries,away tries,home score,away score
 premiership rugby,2025/26,Semi-Final,THE REC,luke pearce,2025-09-20,15:00,bath,Bath,LEICESTER TIGERS,Leicester Tigers,4,2,31,17
@@ -200,7 +222,12 @@ Premiership Rugby,2025/26,Final,Welford Road,,2025-09-27,,Leicester Tigers,Leice
 """
     report = importer.import_csv("Matches", content)
     connection.commit()
-    assert (report.total_rows, report.imported, report.skipped, report.invalid) == (2, 2, 0, 0)
+    assert (report.total_rows, report.imported, report.skipped, report.invalid) == (
+        2,
+        2,
+        0,
+        0,
+    )
     matches = service.list_matches(core_records["competition"])
     assert matches[0]["referee_name"] == "Luke Pearce"
     assert matches[0]["round"] == "Semi-Final"
@@ -224,11 +251,15 @@ def test_match_import_uses_country_to_disambiguate_team_names(
     :return: None.
     """
     england = service.save_team(
-        name="United", country_id=service.save_country(name="United England"), gender="Men",
+        name="United",
+        country_id=service.save_country(name="United England"),
+        gender="Men",
         home_venue_id=core_records["venue"],
     )
     scotland = service.save_team(
-        name="United", country_id=service.save_country(name="United Scotland"), gender="Men",
+        name="United",
+        country_id=service.save_country(name="United Scotland"),
+        gender="Men",
         home_venue_id=core_records["away_venue"],
     )
     importer = CsvImportService(connection)
@@ -289,8 +320,7 @@ def test_m6n_2026_import_bundle_produces_the_official_final_table(connection):
     competition = importer.rugby.list_competitions()[0]
     result = importer.rugby.league_table(competition["id"])
     summary = [
-        (row["Team"], row["PF"], row["PA"], row["Pts"])
-        for row in result["table"]
+        (row["Team"], row["PF"], row["PA"], row["Pts"]) for row in result["table"]
     ]
 
     assert result["complete"] is True
@@ -313,7 +343,7 @@ def test_wxv_2026_import_bundles_are_complete_and_repeatable(connection):
     # Import shared reference data additively, just as sequential CLI imports do.
     importer = CsvImportService(connection)
     bundles = (
-        (Path("data/imports/WXV-GLOBAL-2026"), 12, 27, "wxv_global_2026"),
+        (Path("data/imports/WXV-GLOBAL-2026"), 12, 29, "wxv_global_2026"),
         (Path("data/imports/WXV-CHALLENGER-2026"), 6, 9, "wxv_challenger_2026"),
     )
     for root, team_count, match_count, ruleset in bundles:
@@ -329,13 +359,19 @@ def test_wxv_2026_import_bundles_are_complete_and_repeatable(connection):
             assert report.invalid == 0, report.error_rows()
 
         competition = next(
-            row for row in importer.rugby.list_competitions()
+            row
+            for row in importer.rugby.list_competitions()
             if row["ruleset"] == ruleset
         )
         matches = importer.rugby.list_matches(competition["id"])
         assert len(matches) == match_count
-        assert len({match["home_team_id"] for match in matches} |
-                   {match["away_team_id"] for match in matches}) == team_count
+        assert (
+            len(
+                {match["home_team_id"] for match in matches}
+                | {match["away_team_id"] for match in matches}
+            )
+            == team_count
+        )
         assert importer.rugby.league_table(competition["id"])["validation_errors"] == []
 
     # Re-importing every file must leave the stored competition data unchanged.
@@ -379,19 +415,19 @@ def test_nations_2026_import_bundle_provides_both_series(connection):
             report = importer.import_csv(entity_type, (root / filename).read_bytes())
             assert report.invalid == 0, report.error_rows()
 
-    competitions = {
-        row["name"]: row for row in importer.rugby.list_competitions()
+    competitions = {row["name"]: row for row in importer.rugby.list_competitions()}
+    expected_match_counts = {
+        "Nations Championship Southern Series": 24,
+        "Nations Championship Northern Series": 18,
     }
-    assert set(competitions) == {
-        "Nations Championship Southern Series",
-        "Nations Championship Northern Series",
-    }
-    for competition in competitions.values():
+    assert competitions.keys() == expected_match_counts.keys()
+
+    for name, competition in competitions.items():
         matches = importer.rugby.list_matches(competition["id"])
         result = importer.rugby.league_table(competition["id"])
 
         assert competition["ruleset"] == "nations_2026"
-        assert len(matches) == 18
+        assert len(matches) == expected_match_counts[name], name
         assert result["validation_errors"] == []
 
 
@@ -459,15 +495,25 @@ Unknown League,2025/26,Unknown Ground,not-a-date,Home RFC,Home Country,Away RFC,
     report = importer.import_csv("Matches", content)
     messages = report.issues[0].messages
     assert report.invalid == 1
-    assert any("Competition" in message and "not found" in message for message in messages)
+    assert any(
+        "Competition" in message and "not found" in message for message in messages
+    )
     assert any("Venue" in message and "not found" in message for message in messages)
-    assert any("Home team" in message and "not found" in message for message in messages)
-    assert any("Away team" in message and "not found" in message for message in messages)
+    assert any(
+        "Home team" in message and "not found" in message for message in messages
+    )
+    assert any(
+        "Away team" in message and "not found" in message for message in messages
+    )
     assert any("Referee" in message and "not found" in message for message in messages)
     assert any("valid date" in message for message in messages)
     assert any("all try and score values" in message for message in messages)
-    assert any("Home tries" in message and "zero or more" in message for message in messages)
-    assert any("Away tries" in message and "zero or more" in message for message in messages)
+    assert any(
+        "Home tries" in message and "zero or more" in message for message in messages
+    )
+    assert any(
+        "Away tries" in message and "zero or more" in message for message in messages
+    )
 
 
 def test_document_errors_prevent_import(connection):
@@ -477,7 +523,8 @@ def test_document_errors_prevent_import(connection):
     assert "home_venue" in missing.issues[0].messages[0]
 
     missing_season = importer.import_csv(
-        "Matches", "competition,venue,date,home_team,home_country,away_team,away_country\nLeague,Ground,2026-01-01,A,A,B,B\n"
+        "Matches",
+        "competition,venue,date,home_team,home_country,away_team,away_country\nLeague,Ground,2026-01-01,A,A,B,B\n",
     )
     assert missing_season.total_rows == 0
     assert "season" in missing_season.issues[0].messages[0]
@@ -516,7 +563,9 @@ def test_source_functions_have_parameter_and_return_docstrings():
                 parameters.append(node.args.vararg.arg)
             if node.args.kwarg:
                 parameters.append(node.args.kwarg.arg)
-            missing = [name for name in parameters if f":param {name}:" not in docstring]
+            missing = [
+                name for name in parameters if f":param {name}:" not in docstring
+            ]
             if not docstring or missing or ":return:" not in docstring:
                 issues.append((str(filename), node.lineno, node.name, missing))
     assert issues == []

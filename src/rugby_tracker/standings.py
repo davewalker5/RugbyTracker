@@ -112,10 +112,16 @@ class Ruleset:
 # Runtime cache. Application services refresh it from ``competition_rulesets``.
 RULESETS: dict[str, Ruleset] = {}
 
-SUPPORTED_TIE_BREAKERS = frozenset({
-    "competition_points", "wins", "points_difference", "points_for",
-    "tries_for", "head_to_head_points",
-})
+SUPPORTED_TIE_BREAKERS = frozenset(
+    {
+        "competition_points",
+        "wins",
+        "points_difference",
+        "points_for",
+        "tries_for",
+        "head_to_head_points",
+    }
+)
 
 
 def load_rulesets(connection: sqlite3.Connection) -> dict[str, Ruleset]:
@@ -135,12 +141,16 @@ def load_rulesets(connection: sqlite3.Connection) -> dict[str, Ruleset]:
         unsupported = set(tie_breakers) - SUPPORTED_TIE_BREAKERS
         if unsupported:
             names = ", ".join(sorted(unsupported))
-            raise ValueError(f"Ruleset {row['identifier']} uses unsupported tie-breakers: {names}.")
+            raise ValueError(
+                f"Ruleset {row['identifier']} uses unsupported tie-breakers: {names}."
+            )
+
         if row.get("special_handler"):
             raise ValueError(
                 f"Ruleset {row['identifier']} requires unsupported special handler "
                 f"{row['special_handler']}."
             )
+
         identifier = str(row["identifier"])
         loaded[identifier] = Ruleset(
             identifier=identifier,
@@ -178,6 +188,7 @@ def load_rulesets(connection: sqlite3.Connection) -> dict[str, Ruleset]:
                 ),
             ),
         )
+
     return loaded
 
 
@@ -257,8 +268,23 @@ class Standing:
 
 
 TABLE_COLUMNS = (
-    "Pos", "Team", "Country", "P", "W", "D", "L", "PF", "PA", "PD", "TF", "TA",
-    "TBP", "LBP", "GSBP", "BP", "Pts",
+    "Pos",
+    "Team",
+    "Country",
+    "P",
+    "W",
+    "D",
+    "L",
+    "PF",
+    "PA",
+    "PD",
+    "TF",
+    "TA",
+    "TBP",
+    "LBP",
+    "GSBP",
+    "BP",
+    "Pts",
 )
 
 
@@ -274,7 +300,9 @@ def get_ruleset(identifier: str) -> Ruleset:
         raise ValueError(f"Unknown league-table ruleset: {identifier}") from error
 
 
-def calculate_table(matches: list[dict[str, Any]], ruleset_identifier: str) -> list[dict[str, Any]]:
+def calculate_table(
+    matches: list[dict[str, Any]], ruleset_identifier: str
+) -> list[dict[str, Any]]:
     """Calculate an ordered league table from fixture and result records.
 
     :param matches: Enriched match rows for one competition.
@@ -287,7 +315,9 @@ def calculate_table(matches: list[dict[str, Any]], ruleset_identifier: str) -> l
     ordered = sorted(
         standings.values(),
         key=lambda row: (
-            *_ranking_key(row, ruleset, head_to_head), row.team.casefold(), row.team_id
+            *_ranking_key(row, ruleset, head_to_head),
+            row.team.casefold(),
+            row.team_id,
         ),
     )
 
@@ -298,8 +328,10 @@ def calculate_table(matches: list[dict[str, Any]], ruleset_identifier: str) -> l
         rank = _ranking_key(standing, ruleset, head_to_head)
         if not ruleset.league_table.share_equal_positions or rank != previous_rank:
             position = index
+
         rows.append(standing.as_row(position))
         previous_rank = rank
+
     return rows
 
 
@@ -327,9 +359,14 @@ def calculate_competition(
         )
         if cutoff_is_decided:
             qualifiers = tuple(str(row["Team"]) for row in table[:cutoff])
+
         seeds_are_decided = len({row["Pos"] for row in table[:cutoff]}) == cutoff
         if len(qualifiers) == 4 and seeds_are_decided:
-            semi_finals = ((qualifiers[0], qualifiers[3]), (qualifiers[1], qualifiers[2]))
+            semi_finals = (
+                (qualifiers[0], qualifiers[3]),
+                (qualifiers[1], qualifiers[2]),
+            )
+
     return {
         "table": table,
         "complete": complete,
@@ -340,7 +377,9 @@ def calculate_competition(
     }
 
 
-def validate_competition(matches: list[dict[str, Any]], ruleset_identifier: str) -> list[str]:
+def validate_competition(
+    matches: list[dict[str, Any]], ruleset_identifier: str
+) -> list[str]:
     """Return human-readable fixture-structure errors for configured formats.
 
     :param matches: Enriched fixture rows for one competition.
@@ -371,29 +410,35 @@ def validate_competition(matches: list[dict[str, Any]], ruleset_identifier: str)
 
     errors: list[str] = []
     if len(teams) != format_rules.team_count:
-        errors.append(
-            f"Expected {format_rules.team_count} teams, found {len(teams)}."
-        )
+        errors.append(f"Expected {format_rules.team_count} teams, found {len(teams)}.")
+
     expected_matches = format_rules.team_count * (format_rules.team_count - 1) // 2
     if format_rules.single_round_robin and len(included) != expected_matches:
         errors.append(f"Expected {expected_matches} matches, found {len(included)}.")
+
     if format_rules.single_round_robin and duplicate_pairing:
         errors.append("Each pair of teams must play exactly once.")
+
     if format_rules.home_and_away:
         expected_matches *= 2
         if len(included) != expected_matches:
-            errors.append(f"Expected {expected_matches} matches, found {len(included)}.")
+            errors.append(
+                f"Expected {expected_matches} matches, found {len(included)}."
+            )
+
         if len(teams) == format_rules.team_count and any(
             home_id == away_id or (away_id, home_id) not in directed_pairings
             for home_id, away_id in directed_pairings
         ):
             errors.append("Each pair of teams must play once at home and once away.")
+
     if format_rules.matches_per_team is not None and any(
         count != format_rules.matches_per_team for count in appearances.values()
     ):
         errors.append(
             f"Each team must have exactly {format_rules.matches_per_team} matches."
         )
+
     return errors
 
 
@@ -409,19 +454,22 @@ def _aggregate(matches: list[dict[str, Any]], ruleset: Ruleset) -> dict[int, Sta
         home = standings.setdefault(
             int(match["home_team_id"]),
             Standing(
-                int(match["home_team_id"]), str(match["home_team_name"]),
+                int(match["home_team_id"]),
+                str(match["home_team_name"]),
                 str(match.get("home_team_country") or ""),
             ),
         )
         away = standings.setdefault(
             int(match["away_team_id"]),
             Standing(
-                int(match["away_team_id"]), str(match["away_team_name"]),
+                int(match["away_team_id"]),
+                str(match["away_team_name"]),
                 str(match.get("away_team_country") or ""),
             ),
         )
         if not _is_completed(match):
             continue
+
         _apply_result(home, away, match, ruleset)
 
     required_wins = ruleset.competition.matches_per_team
@@ -430,10 +478,13 @@ def _aggregate(matches: list[dict[str, Any]], ruleset: Ruleset) -> dict[int, Sta
             if standing.won == required_wins:
                 standing.grand_slam_bonus = ruleset.scoring.grand_slam_bonus_points
                 standing.league_points += standing.grand_slam_bonus
+
     return standings
 
 
-def _included_matches(matches: list[dict[str, Any]], ruleset: Ruleset) -> list[dict[str, Any]]:
+def _included_matches(
+    matches: list[dict[str, Any]], ruleset: Ruleset
+) -> list[dict[str, Any]]:
     """Filter matches according to the league-table rules.
 
     :param matches: Candidate match rows.
@@ -441,7 +492,8 @@ def _included_matches(matches: list[dict[str, Any]], ruleset: Ruleset) -> list[d
     :return: Match rows that contribute to the competition.
     """
     return [
-        match for match in matches
+        match
+        for match in matches
         if _normalised_stage(match) not in ruleset.league_table.excluded_rounds
     ]
 
@@ -510,14 +562,19 @@ def _head_to_head_points(
     criteria = ruleset.league_table.tie_breakers
     if "head_to_head_points" not in criteria:
         return {}
-    preceding = criteria[:criteria.index("head_to_head_points")]
+
+    preceding = criteria[: criteria.index("head_to_head_points")]
     groups: dict[tuple[int, ...], set[int]] = {}
     for standing in standings.values():
         key = _ranking_key(
             standing,
             Ruleset(
-                ruleset.identifier, ruleset.label, ruleset.competition, ruleset.scoring,
-                LeagueTableRules(preceding), ruleset.awards,
+                ruleset.identifier,
+                ruleset.label,
+                ruleset.competition,
+                ruleset.scoring,
+                LeagueTableRules(preceding),
+                ruleset.awards,
             ),
         )
         groups.setdefault(key, set()).add(standing.team_id)
@@ -525,22 +582,28 @@ def _head_to_head_points(
     scores = {team_id: 0 for team_id in standings}
     tied_by_team = {
         team_id: group
-        for group in groups.values() if len(group) > 1
+        for group in groups.values()
+        if len(group) > 1
         for team_id in group
     }
     for match in _included_matches(matches, ruleset):
         if not _is_completed(match):
             continue
+
         home_id = int(match["home_team_id"])
         away_id = int(match["away_team_id"])
         if away_id not in tied_by_team.get(home_id, set()):
             continue
+
         scores[home_id] += int(match["home_score"])
         scores[away_id] += int(match["away_score"])
+
     return scores
 
 
-def _apply_result(home: Standing, away: Standing, match: dict[str, Any], ruleset: Ruleset) -> None:
+def _apply_result(
+    home: Standing, away: Standing, match: dict[str, Any], ruleset: Ruleset
+) -> None:
     """Apply one completed match to two aggregates.
 
     :param home: Home-team aggregate.
@@ -568,6 +631,7 @@ def _apply_result(home: Standing, away: Standing, match: dict[str, Any], ruleset
     if home_tries >= scoring.try_bonus_threshold:
         home.try_bonus += scoring.try_bonus_points
         home.league_points += scoring.try_bonus_points
+
     if away_tries >= scoring.try_bonus_threshold:
         away.try_bonus += scoring.try_bonus_points
         away.league_points += scoring.try_bonus_points
@@ -617,25 +681,34 @@ def _calculate_awards(
 
     if ruleset.awards.champion and table:
         awards["Champion"] = tuple(row["Team"] for row in table if row["Pos"] == 1)
+
     if ruleset.awards.grand_slam:
         needed = ruleset.competition.matches_per_team or 0
         awards["Grand Slam"] = tuple(
-            names_by_id[team_id] for team_id, defeated in wins.items() if len(defeated) == needed
+            names_by_id[team_id]
+            for team_id, defeated in wins.items()
+            if len(defeated) == needed
         )
+
     if ruleset.awards.triple_crown:
         eligible_ids = {
-            team_id for team_id, name in names_by_id.items()
-            if name.casefold() in {team.casefold() for team in ruleset.awards.triple_crown_teams}
+            team_id
+            for team_id, name in names_by_id.items()
+            if name.casefold()
+            in {team.casefold() for team in ruleset.awards.triple_crown_teams}
         }
         awards["Triple Crown"] = tuple(
-            names_by_id[team_id] for team_id in eligible_ids
+            names_by_id[team_id]
+            for team_id in eligible_ids
             if eligible_ids - {team_id} <= wins.get(team_id, set())
         )
+
     if ruleset.awards.wooden_spoon and table:
         last_position = max(int(row["Pos"]) for row in table)
         awards["Wooden Spoon"] = tuple(
             row["Team"] for row in table if row["Pos"] == last_position
         )
+
     return awards
 
 

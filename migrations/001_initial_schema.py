@@ -2,7 +2,6 @@
 
 from yoyo import step
 
-
 steps = [
     step(
         """
@@ -72,6 +71,12 @@ steps = [
         """,
         "DROP TABLE matches",
     ),
-    step("CREATE INDEX matches_competition_idx ON matches(competition_id)", "DROP INDEX matches_competition_idx"),
-    step("CREATE INDEX matches_date_idx ON matches(match_date)", "DROP INDEX matches_date_idx"),
+    step(
+        "CREATE INDEX matches_competition_idx ON matches(competition_id)",
+        "DROP INDEX matches_competition_idx",
+    ),
+    step(
+        "CREATE INDEX matches_date_idx ON matches(match_date)",
+        "DROP INDEX matches_date_idx",
+    ),
 ]

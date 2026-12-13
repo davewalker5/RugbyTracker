@@ -7,7 +7,6 @@ import tomllib
 from importlib.metadata import version
 from pathlib import Path
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DISTRIBUTION_NAME = "rugby-union-tracker"
 DEFAULT_READ_ONLY_DOMAINS = ("streamlit.app",)
@@ -22,6 +21,7 @@ def application_version() -> str:
     if project_metadata.is_file():
         with project_metadata.open("rb") as project_file:
             project = tomllib.load(project_file)
+
         return str(project["project"]["version"])
 
     return version(DISTRIBUTION_NAME)
@@ -42,7 +42,11 @@ def database_path() -> Path:
     :return: The environment override, or the default project database path.
     """
     configured = os.environ.get("RUGBY_TRACKER_DB")
-    return Path(configured).expanduser() if configured else project_root() / "data" / "rugbytracker.db"
+    return (
+        Path(configured).expanduser()
+        if configured
+        else project_root() / "data" / "rugbytracker.db"
+    )
 
 
 def migrations_path() -> Path:
@@ -62,11 +66,11 @@ def read_only_domains() -> tuple[str, ...]:
     :return: Normalised domain names, without ports or leading dots.
     """
     configured = os.environ.get("RUGBY_TRACKER_READ_ONLY_DOMAINS")
-    values = configured.split(",") if configured is not None else DEFAULT_READ_ONLY_DOMAINS
+    values = (
+        configured.split(",") if configured is not None else DEFAULT_READ_ONLY_DOMAINS
+    )
     return tuple(
-        value.strip().lower().strip(".")
-        for value in values
-        if value.strip().strip(".")
+        value.strip().lower().strip(".") for value in values if value.strip().strip(".")
     )
 
 
@@ -77,4 +81,6 @@ def is_read_only_domain(hostname: str | None) -> bool:
     :return: ``True`` when the hostname matches a configured domain.
     """
     host = (hostname or "").split(":", 1)[0].strip().lower().rstrip(".")
-    return any(host == domain or host.endswith(f".{domain}") for domain in read_only_domains())
+    return any(
+        host == domain or host.endswith(f".{domain}") for domain in read_only_domains()
+    )

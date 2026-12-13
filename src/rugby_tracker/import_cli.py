@@ -9,7 +9,6 @@ from pathlib import Path
 from rugby_tracker.database import apply_migrations, connect
 from rugby_tracker.imports import CsvImportService, ImportReport
 
-
 IMPORT_TYPE_NAMES = {
     "countries": "Countries",
     "venues": "Venues",
@@ -83,5 +82,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         connection.commit()
     finally:
         connection.close()
+
     print_report(report)
     return 1 if report.issues else 0

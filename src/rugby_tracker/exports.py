@@ -10,9 +10,14 @@ from typing import Any, Callable
 from rugby_tracker.imports import RULESET_HEADERS
 from rugby_tracker.services import RugbyService
 
-
 EXPORT_TYPES = (
-    "Countries", "Venues", "Teams", "Rulesets", "Competitions", "Referees", "Matches"
+    "Countries",
+    "Venues",
+    "Teams",
+    "Rulesets",
+    "Competitions",
+    "Referees",
+    "Matches",
 )
 
 EXPORT_HEADERS = {
@@ -23,9 +28,21 @@ EXPORT_HEADERS = {
     "Competitions": ("name", "season", "gender", "ruleset", "hemisphere_aware"),
     "Referees": ("name",),
     "Matches": (
-        "competition", "season", "round", "venue", "referee", "date", "kickoff_time",
-        "home_team", "home_country", "away_team", "away_country",
-        "home_tries", "away_tries", "home_score", "away_score",
+        "competition",
+        "season",
+        "round",
+        "venue",
+        "referee",
+        "date",
+        "kickoff_time",
+        "home_team",
+        "home_country",
+        "away_team",
+        "away_country",
+        "home_tries",
+        "away_tries",
+        "home_score",
+        "away_score",
     ),
 }
 
@@ -65,6 +82,7 @@ class CsvExportService:
         }
         if entity_type not in builders:
             raise ValueError(f"Unsupported export type: {entity_type}")
+
         rows = builders[entity_type](competition_id)
         headers = EXPORT_HEADERS[entity_type]
         output = io.StringIO(newline="")
@@ -81,6 +99,7 @@ class CsvExportService:
         """
         if competition_id is None:
             return self.rugby.list_countries()
+
         team_ids = self._team_ids(competition_id)
         venue_ids = {int(row["id"]) for row in self._venue_rows(competition_id)}
         country_ids = {
@@ -94,8 +113,7 @@ class CsvExportService:
             if int(row["id"]) in venue_ids and row["country_id"] is not None
         )
         return [
-            row for row in self.rugby.list_countries()
-            if int(row["id"]) in country_ids
+            row for row in self.rugby.list_countries() if int(row["id"]) in country_ids
         ]
 
     def _venue_rows(self, competition_id: int | None) -> list[dict[str, Any]]:
@@ -106,6 +124,7 @@ class CsvExportService:
         """
         if competition_id is None:
             return self.rugby.list_venues()
+
         team_ids = self._team_ids(competition_id)
         # Include match grounds and the nominal home grounds needed by team imports.
         rows = self.connection.execute(
@@ -128,7 +147,9 @@ class CsvExportService:
         """
         # Resolve foreign keys to the names expected by the team importer.
         venue_names = {row["id"]: row["name"] for row in self.rugby.list_venues()}
-        team_ids = self._team_ids(competition_id) if competition_id is not None else None
+        team_ids = (
+            self._team_ids(competition_id) if competition_id is not None else None
+        )
         return [
             {
                 "name": row["name"],
@@ -178,6 +199,7 @@ class CsvExportService:
                 """,
                 (competition_id,),
             ).fetchall()
+
         return [dict(row) for row in rows]
 
     def _referee_rows(self, competition_id: int | None) -> list[dict[str, Any]]:
@@ -188,6 +210,7 @@ class CsvExportService:
         """
         if competition_id is None:
             return self.rugby.list_referees()
+
         rows = self.connection.execute(
             """
             SELECT DISTINCT referee_id FROM matches
@@ -197,8 +220,7 @@ class CsvExportService:
         ).fetchall()
         referee_ids = {int(row["referee_id"]) for row in rows}
         return [
-            row for row in self.rugby.list_referees()
-            if int(row["id"]) in referee_ids
+            row for row in self.rugby.list_referees() if int(row["id"]) in referee_ids
         ]
 
     def _match_rows(self, competition_id: int | None) -> list[dict[str, Any]]:

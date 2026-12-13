@@ -10,7 +10,9 @@ from typing import Any
 class Repository:
     """Small repository around a single, known table."""
 
-    def __init__(self, connection: sqlite3.Connection, table: str, columns: Iterable[str]):
+    def __init__(
+        self, connection: sqlite3.Connection, table: str, columns: Iterable[str]
+    ):
         """Initialise a repository for a known table and set of writable columns.
 
         :param connection: Open SQLite connection used for all operations.
@@ -72,7 +74,9 @@ class Repository:
             [values[column] for column in columns] + [entity_id],
         )
         if cursor.rowcount == 0:
-            raise LookupError(f"No {self.table.rstrip('s')} exists with ID {entity_id}.")
+            raise LookupError(
+                f"No {self.table.rstrip('s')} exists with ID {entity_id}."
+            )
 
     def delete(self, entity_id: int) -> None:
         """Delete an existing entity.
@@ -85,7 +89,9 @@ class Repository:
             f"DELETE FROM {self.table} WHERE id = ?", (entity_id,)
         )
         if cursor.rowcount == 0:
-            raise LookupError(f"No {self.table.rstrip('s')} exists with ID {entity_id}.")
+            raise LookupError(
+                f"No {self.table.rstrip('s')} exists with ID {entity_id}."
+            )
 
 
 class RugbyRepository:
@@ -99,12 +105,15 @@ class RugbyRepository:
         """
         self.connection = connection
         self.countries = Repository(connection, "countries", ("name", "hemisphere"))
-        self.venues = Repository(connection, "venues", ("name", "town_city", "country_id"))
+        self.venues = Repository(
+            connection, "venues", ("name", "town_city", "country_id")
+        )
         self.teams = Repository(
             connection, "teams", ("name", "country_id", "gender", "home_venue_id")
         )
         self.competitions = Repository(
-            connection, "competitions",
+            connection,
+            "competitions",
             ("name", "season", "gender", "ruleset", "hemisphere_aware"),
         )
         self.referees = Repository(connection, "referees", ("name",))
@@ -112,9 +121,18 @@ class RugbyRepository:
             connection,
             "matches",
             (
-                "competition_id", "round", "venue_id", "referee_id", "match_date",
-                "kickoff_time", "home_team_id", "away_team_id", "home_tries",
-                "away_tries", "home_score", "away_score",
+                "competition_id",
+                "round",
+                "venue_id",
+                "referee_id",
+                "match_date",
+                "kickoff_time",
+                "home_team_id",
+                "away_team_id",
+                "home_tries",
+                "away_tries",
+                "home_score",
+                "away_score",
             ),
         )
 

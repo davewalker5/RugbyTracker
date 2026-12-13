@@ -2,7 +2,6 @@
 
 from yoyo import step
 
-
 steps = [
     # Preserve every existing text value before rebuilding the related tables.
     step(

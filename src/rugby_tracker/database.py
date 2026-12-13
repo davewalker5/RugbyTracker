@@ -52,7 +52,7 @@ def apply_migrations(path: Path | str | None = None) -> None:
 
     target = Path(path) if path is not None else database_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    backend = get_backend(f"sqlite:///{target.resolve()}")
     migrations = read_migrations(str(migrations_path()))
-    with backend.lock():
+    # Entering the SQLite backend activates yoyo's timestamp adapters.
+    with get_backend(f"sqlite:///{target.resolve()}") as backend, backend.lock():
         backend.apply_migrations(backend.to_apply(migrations))

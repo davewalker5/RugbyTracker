@@ -9,8 +9,9 @@ from pathlib import Path
 from rugby_tracker.database import apply_migrations, connect
 from rugby_tracker.exports import EXPORT_TYPES, CsvExportService
 
-
-EXPORT_TYPE_NAMES = {entity_type.casefold(): entity_type for entity_type in EXPORT_TYPES}
+EXPORT_TYPE_NAMES = {
+    entity_type.casefold(): entity_type for entity_type in EXPORT_TYPES
+}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -66,5 +67,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     except OSError as error:
         print(f"Unable to write {arguments.output_path}: {error}")
         return 2
+
     print(f"Exported {entity_type} to {arguments.output_path}")
     return 0

@@ -16,7 +16,6 @@ from rugby_tracker.app import (
 from rugby_tracker.database import apply_migrations, connect
 from rugby_tracker.services import RugbyService
 
-
 APP_PATH = Path(__file__).resolve().parents[1] / "src" / "streamlit_app.py"
 
 
@@ -25,12 +24,34 @@ def test_match_result_styles_colour_team_cells() -> None:
 
     :return: None.
     """
-    table = pd.DataFrame([
-        {"Home": "Home winner", "Home Country": "A", "Away": "Away loser", "Away Country": "B"},
-        {"Home": "Home loser", "Home Country": "A", "Away": "Away winner", "Away Country": "B"},
-        {"Home": "Drawn home", "Home Country": "A", "Away": "Drawn away", "Away Country": "B"},
-        {"Home": "Future home", "Home Country": "A", "Away": "Future away", "Away Country": "B"},
-    ])
+    table = pd.DataFrame(
+        [
+            {
+                "Home": "Home winner",
+                "Home Country": "A",
+                "Away": "Away loser",
+                "Away Country": "B",
+            },
+            {
+                "Home": "Home loser",
+                "Home Country": "A",
+                "Away": "Away winner",
+                "Away Country": "B",
+            },
+            {
+                "Home": "Drawn home",
+                "Home Country": "A",
+                "Away": "Drawn away",
+                "Away Country": "B",
+            },
+            {
+                "Home": "Future home",
+                "Home Country": "A",
+                "Away": "Future away",
+                "Away Country": "B",
+            },
+        ]
+    )
     matches = [
         {"home_score": 24, "away_score": 17},
         {"home_score": 10, "away_score": 15},
@@ -68,16 +89,21 @@ def test_gender_filter_defaults_to_all_and_selects_one_category() -> None:
 
     assert _filter_by_gender(records, "Men and Women") == records
     assert [row["name"] for row in _filter_by_gender(records, "Men")] == ["Men's team"]
-    assert [row["name"] for row in _filter_by_gender(records, "Women")] == ["Women's team"]
+    assert [row["name"] for row in _filter_by_gender(records, "Women")] == [
+        "Women's team"
+    ]
 
 
-def test_app_starts_with_an_empty_database(monkeypatch, tmp_path):
+def test_app_starts_with_an_empty_database(monkeypatch, tmp_path, project_version):
     monkeypatch.setenv("RUGBY_TRACKER_DB", str(tmp_path / "app.db"))
     app = AppTest.from_file(APP_PATH, default_timeout=10).run()
     assert not app.exception
-    assert app.title[0].value == "🏉 Rugby Tracker v1.10.0"
+    assert app.title[0].value == f"🏉 Rugby Tracker v{project_version}"
     assert [tab.label for tab in app.tabs] == [
-        "Competition Summary", "Head-to-Head", "Team Summary", "Team Form"
+        "Competition Summary",
+        "Head-to-Head",
+        "Team Summary",
+        "Team Form",
     ]
     assert "Add a competition" in app.info[0].value
 
@@ -87,8 +113,16 @@ def test_all_pages_render_against_empty_database(monkeypatch, tmp_path):
     app = AppTest.from_file(APP_PATH, default_timeout=10).run()
     assert "Competition Summary" not in app.radio[0].options
     for page in (
-        "League Table", "Matches", "CSV Import", "CSV Export",
-        "Competitions", "Teams", "Venues", "Referees", "Countries", "Rulesets",
+        "League Table",
+        "Matches",
+        "CSV Import",
+        "CSV Export",
+        "Competitions",
+        "Teams",
+        "Venues",
+        "Referees",
+        "Countries",
+        "Rulesets",
     ):
         app.radio[0].set_value(page).run()
         assert not app.exception, page
@@ -153,29 +187,34 @@ def test_results_render_in_league_table_and_matches_page(monkeypatch, tmp_path):
     connection = connect(database)
     service = RugbyService(connection)
     bath_country = service.save_country(name="Bath", hemisphere="Southern")
-    leicester_country = service.save_country(name="Leicester Tigers", hemisphere="Northern")
+    leicester_country = service.save_country(
+        name="Leicester Tigers", hemisphere="Northern"
+    )
     england = service.save_country(name="England")
     venue = service.save_venue(name="The Rec", country_id=england)
     home = service.save_team(
         name="Bath", country_id=bath_country, gender="Men", home_venue_id=venue
     )
     away = service.save_team(
-        name="Leicester Tigers", country_id=leicester_country, gender="Men",
+        name="Leicester Tigers",
+        country_id=leicester_country,
+        gender="Men",
         home_venue_id=venue,
     )
     service.save_team(
         name="Bath Women", country_id=england, gender="Women", home_venue_id=venue
     )
     competition = service.save_competition(
-        name="PREM", season="2025/26", gender="Men", ruleset="prem_2025_26",
+        name="PREM",
+        season="2025/26",
+        gender="Men",
+        ruleset="prem_2025_26",
         hemisphere_aware=True,
     )
     later_competition = service.save_competition(
         name="PREM", season="2026/27", gender="Men", ruleset="prem_2025_26"
     )
-    service.save_competition(
-        name="W6N", season="2026", gender="Women", ruleset="w6n"
-    )
+    service.save_competition(name="W6N", season="2026", gender="Women", ruleset="w6n")
     service.save_match(
         competition_id=competition,
         venue_id=venue,
@@ -219,8 +258,16 @@ def test_results_render_in_league_table_and_matches_page(monkeypatch, tmp_path):
     assert app.selectbox[0].value is None
     app.selectbox[0].set_value(competition).run()
     assert app.dataframe[0].value.columns.tolist() == [
-        "Date", "Competition", "Round", "Venue", "Home", "Home Country",
-        "Away", "Away Country", "Score", "Tries",
+        "Date",
+        "Competition",
+        "Round",
+        "Venue",
+        "Home",
+        "Home Country",
+        "Away",
+        "Away Country",
+        "Score",
+        "Tries",
     ]
     assert app.dataframe[0].value["Home"].tolist() == ["Bath"]
     assert app.dataframe[0].value["Home Country"].tolist() == ["Bath"]
@@ -235,7 +282,12 @@ def test_results_render_in_league_table_and_matches_page(monkeypatch, tmp_path):
     app.run()
 
     assert [selector.value for selector in app.selectbox] == [
-        competition, competition, venue, None, home, away,
+        competition,
+        competition,
+        venue,
+        None,
+        home,
+        away,
     ]
     assert [field.value for field in app.text_input] == ["", "", "4", "31", "2", "17"]
     assert [button.label for button in app.button] == ["Save", "Delete", "Clear"]
@@ -243,7 +295,12 @@ def test_results_render_in_league_table_and_matches_page(monkeypatch, tmp_path):
     app.button[2].click().run()
 
     assert [selector.value for selector in app.selectbox] == [
-        competition, None, None, None, None, None,
+        competition,
+        None,
+        None,
+        None,
+        None,
+        None,
     ]
     assert all(field.value == "" for field in app.text_input)
 
@@ -287,7 +344,9 @@ def test_results_render_in_league_table_and_matches_page(monkeypatch, tmp_path):
 
     assert [field.value for field in app.text_input] == ["PREM", "2025/26"]
     assert [selector.value for selector in app.selectbox] == [
-        "Men and Women", "Men", "prem_2025_26"
+        "Men and Women",
+        "Men",
+        "prem_2025_26",
     ]
     assert app.checkbox[0].label == "Hemisphere aware"
     assert app.checkbox[0].value is True
@@ -307,5 +366,7 @@ def test_results_render_in_league_table_and_matches_page(monkeypatch, tmp_path):
     assert app.selectbox[0].label == "Hemisphere"
     assert app.selectbox[0].value is None
     assert set(app.dataframe[0].value["Name"]) == {
-        "Bath", "England", "Leicester Tigers",
+        "Bath",
+        "England",
+        "Leicester Tigers",
     }
