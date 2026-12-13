@@ -17,22 +17,23 @@ from rugby_tracker.config import (
 from rugby_tracker.database import apply_migrations, connect
 
 
-def test_application_version_comes_from_project_metadata() -> None:
+def test_application_version_comes_from_project_metadata(project_version: str) -> None:
     """Display the same application version declared by the package metadata.
 
+    :param project_version: Version declared in pyproject.toml.
     :return: None.
     """
-    assert application_version() == "1.10.0"
+    assert application_version() == project_version
 
 
 def test_application_version_comes_from_installed_metadata_without_source_tree(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, project_version: str
 ) -> None:
     """Installed distributions do not require ``pyproject.toml`` at runtime."""
     monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
-    monkeypatch.setattr(config, "version", lambda distribution: "1.10.0")
+    monkeypatch.setattr(config, "version", lambda distribution: project_version)
 
-    assert application_version() == "1.10.0"
+    assert application_version() == project_version
 
 
 def test_read_only_domains_default_and_environment_override(monkeypatch) -> None:
@@ -52,10 +53,18 @@ def test_read_only_domains_default_and_environment_override(monkeypatch) -> None
 
 
 def test_database_is_empty_after_first_migration(connection):
-    for table in ("countries", "venues", "teams", "competitions", "referees", "matches"):
+    for table in (
+        "countries",
+        "venues",
+        "teams",
+        "competitions",
+        "referees",
+        "matches",
+    ):
         assert connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
     competition_columns = {
-        row["name"] for row in connection.execute("PRAGMA table_info(competitions)").fetchall()
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(competitions)").fetchall()
     }
     assert "ruleset" in competition_columns
     assert "hemisphere_aware" in competition_columns
@@ -65,15 +74,20 @@ def test_database_is_empty_after_first_migration(connection):
     assert "country_id" in team_columns
     assert "country" not in team_columns
     country_columns = {
-        row["name"] for row in connection.execute("PRAGMA table_info(countries)").fetchall()
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(countries)").fetchall()
     }
     assert "hemisphere" in country_columns
-    assert connection.execute(
-        "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'standings'"
-    ).fetchone()[0] == 0
-    assert connection.execute(
-        "SELECT count(*) FROM competition_rulesets"
-    ).fetchone()[0] == 7
+    assert (
+        connection.execute(
+            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'standings'"
+        ).fetchone()[0]
+        == 0
+    )
+    assert (
+        connection.execute("SELECT count(*) FROM competition_rulesets").fetchone()[0]
+        == 7
+    )
 
 
 def test_migrations_are_repeatable(database):
@@ -134,24 +148,30 @@ def test_team_country_migration_backfills_from_competition_membership(tmp_path):
     :return: None.
     """
     database = tmp_path / "legacy.db"
-    backend = get_backend(f"sqlite:///{database.resolve()}")
     migrations = read_migrations(str(migrations_path()))
-    with backend.lock():
+    with get_backend(f"sqlite:///{database.resolve()}") as backend, backend.lock():
         backend.apply_migrations(migrations[:3])
 
     connection = connect(database)
     connection.execute("INSERT INTO venues(id, name) VALUES (1, 'Ground')")
     connection.executemany(
         "INSERT INTO competitions(id, name, season, gender, ruleset) VALUES (?, ?, '2026', ?, ?)",
-        ((1, "PWR", "Women", "pwr_2025_26"),
-         (2, "W6N", "Women", "w6n"),
-         (3, "Other", "Men", None)),
+        (
+            (1, "PWR", "Women", "pwr_2025_26"),
+            (2, "W6N", "Women", "w6n"),
+            (3, "Other", "Men", None),
+        ),
     )
     connection.executemany(
         "INSERT INTO teams(id, name, gender, home_venue_id) VALUES (?, ?, ?, 1)",
-        ((1, "Harlequins Women", "Women"), (2, "Saracens Women", "Women"),
-         (3, "England Women   ", "Women"), (4, "France Women", "Women"),
-         (5, "Japan", "Men"), (6, "Fiji", "Men")),
+        (
+            (1, "Harlequins Women", "Women"),
+            (2, "Saracens Women", "Women"),
+            (3, "England Women   ", "Women"),
+            (4, "France Women", "Women"),
+            (5, "Japan", "Men"),
+            (6, "Fiji", "Men"),
+        ),
     )
     connection.executemany(
         """
@@ -159,14 +179,12 @@ def test_team_country_migration_backfills_from_competition_membership(tmp_path):
             competition_id, match_date, home_team_id, away_team_id
         ) VALUES (?, ?, ?, ?)
         """,
-        ((1, "2026-01-01", 1, 2), (2, "2026-01-02", 3, 4),
-         (3, "2026-01-03", 5, 6)),
+        ((1, "2026-01-01", 1, 2), (2, "2026-01-02", 3, 4), (3, "2026-01-03", 5, 6)),
     )
     connection.commit()
     connection.close()
 
-    with backend.lock():
-        backend.apply_migrations(backend.to_apply(migrations))
+    apply_migrations(database)
 
     migrated = connect(database)
     countries = {

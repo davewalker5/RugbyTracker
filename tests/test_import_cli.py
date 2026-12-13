@@ -10,7 +10,9 @@ def test_parser_accepts_short_and_long_options(tmp_path):
     csv_file = tmp_path / "venues.csv"
     short = build_parser().parse_args(("-t", "venues", "-i", str(csv_file)))
     long = build_parser().parse_args(("--type", "teams", "--input", str(csv_file)))
-    countries = build_parser().parse_args(("--type", "countries", "--input", str(csv_file)))
+    countries = build_parser().parse_args(
+        ("--type", "countries", "--input", str(csv_file))
+    )
     assert short.import_type == "venues"
     assert short.input_path == csv_file
     assert long.import_type == "teams"
@@ -20,7 +22,9 @@ def test_parser_accepts_short_and_long_options(tmp_path):
 def test_cli_imports_valid_csv(monkeypatch, tmp_path, capsys):
     database = tmp_path / "cli.db"
     csv_file = tmp_path / "venues.csv"
-    csv_file.write_text("name,town_city,country\nThe Rec,Bath,England\n", encoding="utf-8")
+    csv_file.write_text(
+        "name,town_city,country\nThe Rec,Bath,England\n", encoding="utf-8"
+    )
     monkeypatch.setenv("RUGBY_TRACKER_DB", str(database))
     apply_migrations(database)
     connection = connect(database)
@@ -37,7 +41,9 @@ def test_cli_imports_valid_csv(monkeypatch, tmp_path, capsys):
     connection.close()
 
 
-def test_cli_commits_valid_rows_and_returns_one_for_invalid_rows(monkeypatch, tmp_path, capsys):
+def test_cli_commits_valid_rows_and_returns_one_for_invalid_rows(
+    monkeypatch, tmp_path, capsys
+):
     database = tmp_path / "mixed.db"
     csv_file = tmp_path / "competitions.csv"
     csv_file.write_text(
@@ -67,5 +73,7 @@ def test_cli_returns_two_for_unreadable_input(monkeypatch, tmp_path, capsys):
 
 def test_parser_rejects_unknown_import_type(tmp_path):
     with pytest.raises(SystemExit) as error:
-        build_parser().parse_args(("-t", "players", "-i", str(tmp_path / "players.csv")))
+        build_parser().parse_args(
+            ("-t", "players", "-i", str(tmp_path / "players.csv"))
+        )
     assert error.value.code == 2

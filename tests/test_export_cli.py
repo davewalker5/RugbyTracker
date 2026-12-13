@@ -18,9 +18,7 @@ def test_parser_accepts_short_and_long_options(tmp_path):
     # Parse both supported forms to keep the export CLI aligned with import.
     csv_file = tmp_path / "records.csv"
     short = build_parser().parse_args(("-t", "venues", "-o", str(csv_file)))
-    long = build_parser().parse_args(
-        ("--type", "matches", "--output", str(csv_file))
-    )
+    long = build_parser().parse_args(("--type", "matches", "--output", str(csv_file)))
     countries = build_parser().parse_args(
         ("--type", "countries", "--output", str(csv_file))
     )
@@ -76,9 +74,7 @@ def test_cli_writes_headers_when_no_records_exist(monkeypatch, tmp_path):
     assert output.read_text(encoding="utf-8") == "name\n"
 
 
-def test_cli_returns_two_when_output_cannot_be_written(
-    monkeypatch, tmp_path, capsys
-):
+def test_cli_returns_two_when_output_cannot_be_written(monkeypatch, tmp_path, capsys):
     """Return a clear failure when the requested path is not writable as a file.
 
     :param monkeypatch: Pytest helper used to configure the application database.

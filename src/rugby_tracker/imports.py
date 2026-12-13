@@ -17,24 +17,47 @@ from rugby_tracker.services import (
     non_negative,
     optional_text,
     required_text,
-    valid_ruleset,
     valid_hemisphere,
+    valid_ruleset,
 )
 from rugby_tracker.standings import SUPPORTED_TIE_BREAKERS
 
-
 RULESET_HEADERS = (
-    "identifier", "label", "team_count", "matches_per_team",
-    "single_round_robin", "home_and_away", "knockout_stage", "playoff_teams",
-    "win_points", "draw_points", "loss_points", "try_bonus_threshold",
-    "try_bonus_points", "losing_bonus_margin", "losing_bonus_points",
-    "grand_slam_bonus_points", "tie_breakers", "excluded_rounds",
-    "share_equal_positions", "champion", "grand_slam", "triple_crown",
-    "wooden_spoon", "triple_crown_teams", "special_handler",
+    "identifier",
+    "label",
+    "team_count",
+    "matches_per_team",
+    "single_round_robin",
+    "home_and_away",
+    "knockout_stage",
+    "playoff_teams",
+    "win_points",
+    "draw_points",
+    "loss_points",
+    "try_bonus_threshold",
+    "try_bonus_points",
+    "losing_bonus_margin",
+    "losing_bonus_points",
+    "grand_slam_bonus_points",
+    "tie_breakers",
+    "excluded_rounds",
+    "share_equal_positions",
+    "champion",
+    "grand_slam",
+    "triple_crown",
+    "wooden_spoon",
+    "triple_crown_teams",
+    "special_handler",
 )
 
 IMPORT_TYPES = (
-    "Countries", "Venues", "Teams", "Rulesets", "Competitions", "Referees", "Matches"
+    "Countries",
+    "Venues",
+    "Teams",
+    "Rulesets",
+    "Competitions",
+    "Referees",
+    "Matches",
 )
 TEMPLATE_HEADERS = {
     "Countries": ("name", "hemisphere"),
@@ -44,9 +67,21 @@ TEMPLATE_HEADERS = {
     "Competitions": ("name", "season", "gender", "ruleset", "hemisphere_aware"),
     "Referees": ("name",),
     "Matches": (
-        "competition", "season", "round", "venue", "referee", "date", "kickoff_time",
-        "home_team", "home_country", "away_team", "away_country",
-        "home_tries", "away_tries", "home_score", "away_score",
+        "competition",
+        "season",
+        "round",
+        "venue",
+        "referee",
+        "date",
+        "kickoff_time",
+        "home_team",
+        "home_country",
+        "away_team",
+        "away_country",
+        "home_tries",
+        "away_tries",
+        "home_score",
+        "away_score",
     ),
 }
 
@@ -55,15 +90,28 @@ REQUIRED_HEADERS = {
     "Venues": {"name"},
     "Teams": {"name", "country", "gender", "home_venue"},
     "Rulesets": {
-        "identifier", "label", "win_points", "draw_points", "loss_points",
-        "try_bonus_threshold", "try_bonus_points", "losing_bonus_margin",
-        "losing_bonus_points", "tie_breakers",
+        "identifier",
+        "label",
+        "win_points",
+        "draw_points",
+        "loss_points",
+        "try_bonus_threshold",
+        "try_bonus_points",
+        "losing_bonus_margin",
+        "losing_bonus_points",
+        "tie_breakers",
     },
     "Competitions": {"name", "season", "gender"},
     "Referees": {"name"},
     "Matches": {
-        "competition", "season", "venue", "date", "home_team", "home_country",
-        "away_team", "away_country",
+        "competition",
+        "season",
+        "venue",
+        "date",
+        "home_team",
+        "home_country",
+        "away_team",
+        "away_country",
     },
 }
 
@@ -146,6 +194,7 @@ class CsvImportService:
             headers = TEMPLATE_HEADERS[entity_type]
         except KeyError as error:
             raise ValueError(f"Unsupported import type: {entity_type}") from error
+
         output = io.StringIO(newline="")
         csv.writer(output).writerow(headers)
         return output.getvalue()
@@ -163,10 +212,12 @@ class CsvImportService:
         """
         if entity_type not in IMPORT_TYPES:
             raise ValueError(f"Unsupported import type: {entity_type}")
+
         report = ImportReport(entity_type)
         rows = self._read_rows(content, report)
         if rows is None:
             return report
+
         validator = {
             "Countries": self._validate_country,
             "Venues": self._validate_venue,
@@ -183,22 +234,27 @@ class CsvImportService:
             if raw_key is not None and raw_key in seen:
                 report.skipped += 1
                 continue
+
             values, messages = validator(row)
             if messages:
                 report.issues.append(ImportIssue(row_number, tuple(messages)))
                 continue
+
             assert values is not None
             key = self._duplicate_key(entity_type, values)
             if key in seen:
                 report.skipped += 1
                 continue
+
             try:
                 self._persist(entity_type, values)
             except ValidationError as error:
                 report.issues.append(ImportIssue(row_number, (str(error),)))
                 continue
+
             seen.add(key)
             report.imported += 1
+
         return report
 
     def _read_rows(
@@ -211,36 +267,54 @@ class CsvImportService:
         :return: Numbered, normalised rows, or ``None`` for an invalid document.
         """
         try:
-            text = content.decode("utf-8-sig") if isinstance(content, bytes) else content.lstrip("\ufeff")
+            text = (
+                content.decode("utf-8-sig")
+                if isinstance(content, bytes)
+                else content.lstrip("\ufeff")
+            )
         except UnicodeDecodeError:
             report.issues.append(ImportIssue(1, ("The file must use UTF-8 encoding.",)))
             return None
+
         try:
             reader = csv.DictReader(io.StringIO(text, newline=""))
             if not reader.fieldnames:
-                report.issues.append(ImportIssue(1, ("The CSV file must contain a header row.",)))
+                report.issues.append(
+                    ImportIssue(1, ("The CSV file must contain a header row.",))
+                )
                 return None
+
             headers = [self._header(name) for name in reader.fieldnames]
             if len(headers) != len(set(headers)):
-                report.issues.append(ImportIssue(1, ("The CSV contains duplicate column headings.",)))
+                report.issues.append(
+                    ImportIssue(1, ("The CSV contains duplicate column headings.",))
+                )
                 return None
+
             missing = sorted(REQUIRED_HEADERS[report.entity_type] - set(headers))
             if missing:
                 report.issues.append(
-                    ImportIssue(1, ("Missing required columns: " + ", ".join(missing) + ".",))
+                    ImportIssue(
+                        1, ("Missing required columns: " + ", ".join(missing) + ".",)
+                    )
                 )
                 return None
+
             numbered_rows: list[tuple[int, dict[str, str]]] = []
             for row_number, raw in enumerate(reader, start=2):
                 row = {
                     self._header(key): (value.strip() if value is not None else "")
-                    for key, value in raw.items() if key is not None
+                    for key, value in raw.items()
+                    if key is not None
                 }
                 if any(row.values()):
                     numbered_rows.append((row_number, row))
+
             return numbered_rows
         except csv.Error as error:
-            report.issues.append(ImportIssue(1, (f"The CSV could not be read: {error}.",)))
+            report.issues.append(
+                ImportIssue(1, (f"The CSV could not be read: {error}.",))
+            )
             return None
 
     @staticmethod
@@ -250,24 +324,31 @@ class CsvImportService:
         :param value: Raw CSV heading.
         :return: Lowercase underscore-separated canonical heading.
         """
-        normalised = "_".join(value.strip().lower().replace("-", " ").replace("/", " ").split())
+        normalised = "_".join(
+            value.strip().lower().replace("-", " ").replace("/", " ").split()
+        )
         return HEADER_ALIASES.get(normalised, normalised)
 
-    def _validate_team(self, row: dict[str, str]) -> tuple[dict[str, Any] | None, list[str]]:
+    def _validate_team(
+        self, row: dict[str, str]
+    ) -> tuple[dict[str, Any] | None, list[str]]:
         """Validate and resolve one team import row.
 
         :param row: Normalised CSV row.
         :return: Prepared service values and validation messages.
         """
         messages: list[str] = []
-        name = self._value(lambda: required_text(row.get("name"), "Team name"), messages)
-        country_id = self._resolve(
-            "countries", row.get("country"), "Country", messages
+        name = self._value(
+            lambda: required_text(row.get("name"), "Team name"), messages
         )
+        country_id = self._resolve("countries", row.get("country"), "Country", messages)
         gender = self._value(lambda: self._gender(row.get("gender")), messages)
-        venue_id = self._resolve("venues", row.get("home_venue"), "Home venue", messages)
+        venue_id = self._resolve(
+            "venues", row.get("home_venue"), "Home venue", messages
+        )
         if messages:
             return None, messages
+
         return {
             "name": name,
             "country_id": country_id,
@@ -284,45 +365,66 @@ class CsvImportService:
         :return: Prepared service values and validation messages.
         """
         messages: list[str] = []
-        name = self._value(lambda: required_text(row.get("name"), "Country name"), messages)
-        hemisphere = self._value(lambda: valid_hemisphere(row.get("hemisphere")), messages)
-        return (None, messages) if messages else ({"name": name, "hemisphere": hemisphere}, messages)
+        name = self._value(
+            lambda: required_text(row.get("name"), "Country name"), messages
+        )
+        hemisphere = self._value(
+            lambda: valid_hemisphere(row.get("hemisphere")), messages
+        )
+        return (
+            (None, messages)
+            if messages
+            else ({"name": name, "hemisphere": hemisphere}, messages)
+        )
 
-    def _validate_venue(self, row: dict[str, str]) -> tuple[dict[str, Any] | None, list[str]]:
+    def _validate_venue(
+        self, row: dict[str, str]
+    ) -> tuple[dict[str, Any] | None, list[str]]:
         """Validate one venue import row.
 
         :param row: Normalised CSV row.
         :return: Prepared service values and validation messages.
         """
         messages: list[str] = []
-        name = self._value(lambda: required_text(row.get("name"), "Venue name"), messages)
+        name = self._value(
+            lambda: required_text(row.get("name"), "Venue name"), messages
+        )
         country_id = self._resolve(
             "countries", row.get("country"), "Country", messages, optional=True
         )
         if messages:
             return None, messages
+
         return {
             "name": name,
             "town_city": optional_text(row.get("town_city")),
             "country_id": country_id,
         }, messages
 
-    def _validate_competition(self, row: dict[str, str]) -> tuple[dict[str, Any] | None, list[str]]:
+    def _validate_competition(
+        self, row: dict[str, str]
+    ) -> tuple[dict[str, Any] | None, list[str]]:
         """Validate one competition import row.
 
         :param row: Normalised CSV row.
         :return: Prepared service values and validation messages.
         """
         messages: list[str] = []
-        name = self._value(lambda: required_text(row.get("name"), "Competition name"), messages)
-        season = self._value(lambda: required_text(row.get("season"), "Season"), messages)
+        name = self._value(
+            lambda: required_text(row.get("name"), "Competition name"), messages
+        )
+        season = self._value(
+            lambda: required_text(row.get("season"), "Season"), messages
+        )
         gender = self._value(lambda: self._gender(row.get("gender")), messages)
         ruleset = self._value(lambda: valid_ruleset(row.get("ruleset")), messages)
         hemisphere_aware = self._value(
-            lambda: self._boolean(row.get("hemisphere_aware"), "Hemisphere aware"), messages
+            lambda: self._boolean(row.get("hemisphere_aware"), "Hemisphere aware"),
+            messages,
         )
         if messages:
             return None, messages
+
         return {
             "name": name,
             "season": season,
@@ -342,7 +444,8 @@ class CsvImportService:
         messages: list[str] = []
         values: dict[str, Any] = {
             "identifier": self._value(
-                lambda: required_text(row.get("identifier"), "Ruleset identifier"), messages
+                lambda: required_text(row.get("identifier"), "Ruleset identifier"),
+                messages,
             ),
             "label": self._value(
                 lambda: required_text(row.get("label"), "Ruleset label"), messages
@@ -353,9 +456,12 @@ class CsvImportService:
             ("matches_per_team", "Matches per team"),
         ):
             values[field] = self._value(
-                lambda field=field, label=label: self._optional_number(row.get(field), label),
+                lambda field=field, label=label: self._optional_number(
+                    row.get(field), label
+                ),
                 messages,
             )
+
         for field, label in (
             ("playoff_teams", "Play-off teams"),
             ("win_points", "Win points"),
@@ -367,13 +473,16 @@ class CsvImportService:
             ("losing_bonus_points", "Losing bonus points"),
             ("grand_slam_bonus_points", "Grand Slam bonus points"),
         ):
-            default = "0" if field in {"playoff_teams", "grand_slam_bonus_points"} else None
+            default = (
+                "0" if field in {"playoff_teams", "grand_slam_bonus_points"} else None
+            )
             values[field] = self._value(
                 lambda field=field, label=label, default=default: non_negative(
                     row.get(field) or default, label
                 ),
                 messages,
             )
+
         for field, label in (
             ("single_round_robin", "Single round robin"),
             ("home_and_away", "Home and away"),
@@ -388,8 +497,11 @@ class CsvImportService:
                 lambda field=field, label=label: self._boolean(row.get(field), label),
                 messages,
             )
+
         tie_breakers = self._value(
-            lambda: self._json_list(row.get("tie_breakers"), "Tie breakers", required=True),
+            lambda: self._json_list(
+                row.get("tie_breakers"), "Tie breakers", required=True
+            ),
             messages,
         )
         if tie_breakers is not None:
@@ -398,7 +510,9 @@ class CsvImportService:
                 messages.append(
                     "Unsupported tie breakers: " + ", ".join(sorted(unsupported)) + "."
                 )
+
             values["tie_breakers"] = json.dumps(tie_breakers, separators=(",", ":"))
+
         for field, label in (
             ("excluded_rounds", "Excluded rounds"),
             ("triple_crown_teams", "Triple Crown teams"),
@@ -409,9 +523,13 @@ class CsvImportService:
             )
             if parsed is not None:
                 values[field] = json.dumps(parsed, separators=(",", ":"))
+
         values["special_handler"] = optional_text(row.get("special_handler"))
         if values["special_handler"]:
-            messages.append("Special handlers must be implemented in Python before import.")
+            messages.append(
+                "Special handlers must be implemented in Python before import."
+            )
+
         return (None, messages) if messages else (values, messages)
 
     @staticmethod
@@ -436,14 +554,14 @@ class CsvImportService:
         candidate = (optional_text(value) or "false").casefold()
         if candidate in {"true", "yes", "1"}:
             return 1
+
         if candidate in {"false", "no", "0"}:
             return 0
+
         raise ValidationError(f"{label} must be true or false.")
 
     @staticmethod
-    def _json_list(
-        value: str | None, label: str, required: bool = False
-    ) -> list[str]:
+    def _json_list(value: str | None, label: str, required: bool = False) -> list[str]:
         """Validate a JSON array containing only non-empty strings.
 
         :param value: JSON text supplied by the CSV row.
@@ -457,25 +575,34 @@ class CsvImportService:
             parsed = json.loads(candidate)
         except json.JSONDecodeError as error:
             raise ValidationError(f"{label} must be a valid JSON array.") from error
+
         if not isinstance(parsed, list) or any(
             not isinstance(item, str) or not item.strip() for item in parsed
         ):
             raise ValidationError(f"{label} must be a JSON array of non-empty strings.")
+
         if required and not parsed:
             raise ValidationError(f"{label} must contain at least one value.")
+
         return [item.strip() for item in parsed]
 
-    def _validate_referee(self, row: dict[str, str]) -> tuple[dict[str, Any] | None, list[str]]:
+    def _validate_referee(
+        self, row: dict[str, str]
+    ) -> tuple[dict[str, Any] | None, list[str]]:
         """Validate one referee import row.
 
         :param row: Normalised CSV row.
         :return: Prepared service values and validation messages.
         """
         messages: list[str] = []
-        name = self._value(lambda: required_text(row.get("name"), "Referee name"), messages)
+        name = self._value(
+            lambda: required_text(row.get("name"), "Referee name"), messages
+        )
         return (None, messages) if messages else ({"name": name}, messages)
 
-    def _validate_match(self, row: dict[str, str]) -> tuple[dict[str, Any] | None, list[str]]:
+    def _validate_match(
+        self, row: dict[str, str]
+    ) -> tuple[dict[str, Any] | None, list[str]]:
         """Validate and resolve one match import row.
 
         :param row: Normalised CSV row using entity names instead of identifiers.
@@ -493,20 +620,34 @@ class CsvImportService:
                 "venues", row.get("venue"), "Venue", messages, optional=True
             ),
             "home_team_id": self._resolve_team(
-                row.get("home_team"), row.get("home_country"), "Home team",
-                competition_id, messages
+                row.get("home_team"),
+                row.get("home_country"),
+                "Home team",
+                competition_id,
+                messages,
             ),
             "away_team_id": self._resolve_team(
-                row.get("away_team"), row.get("away_country"), "Away team",
-                competition_id, messages
+                row.get("away_team"),
+                row.get("away_country"),
+                "Away team",
+                competition_id,
+                messages,
             ),
-            "referee_id": self._resolve("referees", row.get("referee"), "Referee", messages, optional=True),
+            "referee_id": self._resolve(
+                "referees", row.get("referee"), "Referee", messages, optional=True
+            ),
             "round": optional_text(row.get("round")),
             "match_date": self._value(lambda: self._date(row.get("date")), messages),
-            "kickoff_time": self._value(lambda: self._time(row.get("kickoff_time")), messages),
+            "kickoff_time": self._value(
+                lambda: self._time(row.get("kickoff_time")), messages
+            ),
         }
-        if values["home_team_id"] is not None and values["home_team_id"] == values["away_team_id"]:
+        if (
+            values["home_team_id"] is not None
+            and values["home_team_id"] == values["away_team_id"]
+        ):
             messages.append("Home team and away team must be different.")
+
         scores = self._scores(row, messages)
         values.update(scores)
         return (None, messages) if messages else (values, messages)
@@ -538,10 +679,13 @@ class CsvImportService:
         country = optional_text(country_value)
         if name is None:
             messages.append(f"{label} is required.")
+
         if country is None:
             messages.append(f"{label} country is required.")
+
         if name is None or country is None:
             return None
+
         if competition_id is None:
             return self._resolve_team_identity(name, country, label, messages)
 
@@ -563,10 +707,14 @@ class CsvImportService:
                 (gender, alias, country),
             ).fetchall()
             if len(rows) > 1:
-                messages.append(f'{label} "{name}" matches more than one {gender} team.')
+                messages.append(
+                    f'{label} "{name}" matches more than one {gender} team.'
+                )
                 return None
+
             if rows:
                 return int(rows[0]["id"])
+
         messages.append(
             f'{label} "{name}" from "{country}" was not found for category {gender}.'
         )
@@ -594,6 +742,7 @@ class CsvImportService:
         ).fetchall()
         if rows:
             return int(rows[0]["id"])
+
         messages.append(f'{label} "{name}" from "{country}" was not found.')
         return None
 
@@ -614,10 +763,13 @@ class CsvImportService:
         season = optional_text(season_value)
         if name is None:
             messages.append("Competition is required.")
+
         if season is None:
             messages.append("Season is required.")
+
         if name is None or season is None:
             return None
+
         rows = self.connection.execute(
             """
             SELECT id
@@ -629,13 +781,17 @@ class CsvImportService:
             (name, season),
         ).fetchall()
         if not rows:
-            messages.append(f'Competition "{name}" for season "{season}" was not found.')
+            messages.append(
+                f'Competition "{name}" for season "{season}" was not found.'
+            )
             return None
+
         if len(rows) > 1:
             messages.append(
                 f'Competition "{name}" for season "{season}" matches more than one record.'
             )
             return None
+
         return int(rows[0]["id"])
 
     def _resolve(
@@ -659,16 +815,20 @@ class CsvImportService:
         if name is None:
             if not optional:
                 messages.append(f"{label} is required.")
+
             return None
+
         rows = self.connection.execute(
             f"SELECT id FROM {table} WHERE name = ? COLLATE NOCASE ORDER BY id", (name,)
         ).fetchall()
         if not rows:
             messages.append(f'{label} "{name}" was not found.')
             return None
+
         if len(rows) > 1:
             messages.append(f'{label} "{name}" matches more than one record.')
             return None
+
         return int(rows[0]["id"])
 
     @staticmethod
@@ -694,9 +854,14 @@ class CsvImportService:
         :raises ValidationError: If the category is unsupported.
         """
         candidate = optional_text(value)
-        matches = [gender for gender in GENDERS if candidate and gender.casefold() == candidate.casefold()]
+        matches = [
+            gender
+            for gender in GENDERS
+            if candidate and gender.casefold() == candidate.casefold()
+        ]
         if not matches:
             raise ValidationError("Category must be Men or Women.")
+
         return matches[0]
 
     @staticmethod
@@ -710,7 +875,9 @@ class CsvImportService:
         try:
             return date.fromisoformat(required_text(value, "Match date")).isoformat()
         except ValueError as error:
-            raise ValidationError("Match date must be a valid date in YYYY-MM-DD format.") from error
+            raise ValidationError(
+                "Match date must be a valid date in YYYY-MM-DD format."
+            ) from error
 
     @staticmethod
     def _time(value: str | None) -> str | None:
@@ -723,10 +890,13 @@ class CsvImportService:
         candidate = optional_text(value)
         if candidate is None:
             return None
+
         try:
             return time.fromisoformat(candidate).strftime("%H:%M")
         except ValueError as error:
-            raise ValidationError("Kick-off time must be a valid time in HH:MM format.") from error
+            raise ValidationError(
+                "Kick-off time must be a valid time in HH:MM format."
+            ) from error
 
     @staticmethod
     def _scores(row: dict[str, str], messages: list[str]) -> dict[str, int | None]:
@@ -742,19 +912,25 @@ class CsvImportService:
         has_any = any(value is not None for value in raw)
         has_all = all(value is not None for value in raw)
         if has_any and not has_all:
-            messages.append("Enter all try and score values, or leave all four blank for a fixture.")
+            messages.append(
+                "Enter all try and score values, or leave all four blank for a fixture."
+            )
+
         if not has_any:
             return dict.fromkeys(fields)
+
         converted: list[int | None] = []
         for value, label in zip(raw, labels, strict=True):
             if value is None:
                 converted.append(None)
                 continue
+
             try:
                 converted.append(non_negative(value, label))
             except ValidationError as error:
                 messages.append(str(error))
                 converted.append(None)
+
         return dict(zip(fields, converted, strict=True))
 
     def _existing_keys(self, entity_type: str) -> set[tuple[Any, ...]]:
@@ -767,6 +943,7 @@ class CsvImportService:
             table = entity_type.casefold()
             rows = self.connection.execute(f"SELECT name FROM {table}").fetchall()
             return {(row["name"].casefold(),) for row in rows}
+
         if entity_type == "Teams":
             rows = self.connection.execute(
                 """
@@ -775,22 +952,40 @@ class CsvImportService:
                 """
             ).fetchall()
             return {(row["name"].casefold(), row["country"].casefold()) for row in rows}
+
         if entity_type == "Rulesets":
             rows = self.connection.execute(
                 "SELECT identifier FROM competition_rulesets"
             ).fetchall()
             return {(row["identifier"].casefold(),) for row in rows}
+
         if entity_type == "Competitions":
-            rows = self.connection.execute("SELECT name, season, gender FROM competitions").fetchall()
-            return {(row["name"].casefold(), row["season"].casefold(), row["gender"].casefold()) for row in rows}
+            rows = self.connection.execute(
+                "SELECT name, season, gender FROM competitions"
+            ).fetchall()
+            return {
+                (
+                    row["name"].casefold(),
+                    row["season"].casefold(),
+                    row["gender"].casefold(),
+                )
+                for row in rows
+            }
+
         if entity_type == "Referees":
             rows = self.connection.execute("SELECT name FROM referees").fetchall()
             return {(row["name"].casefold(),) for row in rows}
+
         rows = self.connection.execute(
             "SELECT competition_id, match_date, home_team_id, away_team_id FROM matches"
         ).fetchall()
         return {
-            (row["competition_id"], row["match_date"], row["home_team_id"], row["away_team_id"])
+            (
+                row["competition_id"],
+                row["match_date"],
+                row["home_team_id"],
+                row["away_team_id"],
+            )
             for row in rows
         }
 
@@ -811,6 +1006,7 @@ class CsvImportService:
         if entity_type == "Rulesets":
             identifier = optional_text(row.get("identifier"))
             return (identifier.casefold(),) if identifier else None
+
         if entity_type in {"Countries", "Venues", "Referees"}:
             return (name.casefold(),) if name else None
 
@@ -823,7 +1019,8 @@ class CsvImportService:
             gender = self._identity_gender(row.get("gender"))
             return (
                 (name.casefold(), season.casefold(), gender.casefold())
-                if name and season and gender else None
+                if name and season and gender
+                else None
             )
 
         competition_id = self._identity_competition_id(
@@ -833,19 +1030,29 @@ class CsvImportService:
         # recognise fixtures whose CSV uses international short names.
         identity_messages: list[str] = []
         home_team_id = self._resolve_team(
-            row.get("home_team"), row.get("home_country"), "Home team",
-            competition_id, identity_messages
+            row.get("home_team"),
+            row.get("home_country"),
+            "Home team",
+            competition_id,
+            identity_messages,
         )
         away_team_id = self._resolve_team(
-            row.get("away_team"), row.get("away_country"), "Away team",
-            competition_id, identity_messages
+            row.get("away_team"),
+            row.get("away_country"),
+            "Away team",
+            competition_id,
+            identity_messages,
         )
         try:
-            match_date = date.fromisoformat(required_text(row.get("date"), "Match date")).isoformat()
-        except (ValidationError, ValueError):
+            match_date = date.fromisoformat(
+                required_text(row.get("date"), "Match date")
+            ).isoformat()
+        except ValidationError, ValueError:
             return None
+
         if None in (competition_id, home_team_id, away_team_id):
             return None
+
         return competition_id, match_date, home_team_id, away_team_id
 
     @staticmethod
@@ -857,7 +1064,11 @@ class CsvImportService:
         """
         candidate = optional_text(value)
         return next(
-            (gender for gender in GENDERS if candidate and gender.casefold() == candidate.casefold()),
+            (
+                gender
+                for gender in GENDERS
+                if candidate and gender.casefold() == candidate.casefold()
+            ),
             None,
         )
 
@@ -874,6 +1085,7 @@ class CsvImportService:
         season = optional_text(season_value)
         if name is None or season is None:
             return None
+
         rows = self.connection.execute(
             """
             SELECT id FROM competitions
@@ -894,6 +1106,7 @@ class CsvImportService:
         name = optional_text(value)
         if name is None:
             return None
+
         rows = self.connection.execute(
             f"SELECT id FROM {table} WHERE name = ? COLLATE NOCASE ORDER BY id", (name,)
         ).fetchall()
@@ -910,18 +1123,29 @@ class CsvImportService:
         """
         if entity_type in {"Countries", "Venues"}:
             return (values["name"].casefold(),)
+
         if entity_type == "Rulesets":
             return (values["identifier"].casefold(),)
+
         if entity_type == "Teams":
             country = self._country_name(values["country_id"])
             return values["name"].casefold(), country.casefold()
+
         if entity_type == "Competitions":
-            return values["name"].casefold(), values["season"].casefold(), values["gender"].casefold()
+            return (
+                values["name"].casefold(),
+                values["season"].casefold(),
+                values["gender"].casefold(),
+            )
+
         if entity_type == "Referees":
             return (values["name"].casefold(),)
+
         return (
-            values["competition_id"], values["match_date"],
-            values["home_team_id"], values["away_team_id"],
+            values["competition_id"],
+            values["match_date"],
+            values["home_team_id"],
+            values["away_team_id"],
         )
 
     def _country_name(self, country_id: int) -> str:
@@ -953,6 +1177,7 @@ class CsvImportService:
             )
             self.rugby.list_rulesets()
             return 0
+
         action = {
             "Countries": self.rugby.save_country,
             "Venues": self.rugby.save_venue,

@@ -24,17 +24,16 @@ from rugby_tracker.analysis import (
     render_head_to_head_pdf,
     render_team_form_pdf,
     render_team_summary_pdf,
-    team_summary_filename,
-    team_summary_biggest_results,
     team_form_filename,
     team_form_location_record,
+    team_summary_biggest_results,
+    team_summary_filename,
 )
 from rugby_tracker.config import application_version, is_read_only_domain
 from rugby_tracker.database import apply_migrations, connect
 from rugby_tracker.exports import EXPORT_TYPES, CsvExportService
 from rugby_tracker.imports import IMPORT_TYPES, CsvImportService, ImportReport
 from rugby_tracker.services import GENDERS, HEMISPHERES, RugbyService, ValidationError
-
 
 WIN_BACKGROUND = "#d9ead3"
 LOSS_BACKGROUND = "#f4cccc"
@@ -134,6 +133,7 @@ def _filter_by_gender(
     """
     if selected_gender == MEN_AND_WOMEN:
         return records
+
     return [row for row in records if row.get("gender") == selected_gender]
 
 
@@ -154,12 +154,16 @@ def _style_match_results(table: pd.DataFrame, matches: list[dict[str, Any]]) -> 
         away_score = match["away_score"]
         if home_score is None or away_score is None:
             continue
+
         if home_score == away_score:
             styled.set_properties(
-                subset=pd.IndexSlice[[index], side_columns["Home"] + side_columns["Away"]],
+                subset=pd.IndexSlice[
+                    [index], side_columns["Home"] + side_columns["Away"]
+                ],
                 **{"background-color": DRAW_BACKGROUND},
             )
             continue
+
         winner = "Home" if home_score > away_score else "Away"
         loser = "Away" if winner == "Home" else "Home"
         styled.set_properties(
@@ -170,10 +174,13 @@ def _style_match_results(table: pd.DataFrame, matches: list[dict[str, Any]]) -> 
             subset=pd.IndexSlice[[index], side_columns[loser]],
             **{"background-color": LOSS_BACKGROUND},
         )
+
     return styled
 
 
-def _options(records: list[dict[str, Any]], label: Callable[[dict[str, Any]], str] | None = None) -> dict[int, str]:
+def _options(
+    records: list[dict[str, Any]], label: Callable[[dict[str, Any]], str] | None = None
+) -> dict[int, str]:
     """Convert entity rows to identifier and display-label options.
 
     :param records: Entity rows containing at least ``id`` and ``name``.
@@ -209,6 +216,7 @@ def _select(
     empty_label = placeholder or f"Select {label.rstrip(' *').lower()}"
     if optional and placeholder is None:
         empty_label += " (optional)"
+
     return st.selectbox(
         label,
         keys,
@@ -231,6 +239,7 @@ def _selected_record(
     """
     if not selected_rows:
         return None
+
     index = selected_rows[0]
     return records[index] if 0 <= index < len(records) else None
 
@@ -268,12 +277,15 @@ def _form_actions(can_delete: bool) -> tuple[bool, bool, bool]:
         save_clicked = st.form_submit_button(
             "Save", type="primary", disabled=read_only, width="stretch"
         )
+
     with delete_column:
         delete_clicked = st.form_submit_button(
             "Delete", disabled=read_only or not can_delete, width="stretch"
         )
+
     with clear_column:
         clear_clicked = st.form_submit_button("Clear", width="stretch")
+
     return save_clicked, delete_clicked, clear_clicked
 
 
@@ -311,13 +323,18 @@ def _entity_page(
             key=gender_filter_key,
         )
         records = _filter_by_gender(records, selected_gender)
+
     selected = None
     table_key = f"{singular}_table"
     if records:
         if st.session_state.pop(f"reset_{table_key}", False):
             st.session_state[table_key] = {"selection": {"rows": []}}
+
         event = st.dataframe(
-            [{heading: row.get(key) for key, heading in columns.items()} for row in records],
+            [
+                {heading: row.get(key) for key, heading in columns.items()}
+                for row in records
+            ],
             width="stretch",
             hide_index=True,
             key=table_key,
@@ -325,7 +342,9 @@ def _entity_page(
             selection_mode="single-row",
         )
         selected = _selected_record(records, event.selection.rows)
-        st.caption("Select a table row to edit it, or use the blank form to add a new record.")
+        st.caption(
+            "Select a table row to edit it, or use the blank form to add a new record."
+        )
     else:
         st.info(f"No {title.lower()} have been recorded yet.")
 
@@ -333,14 +352,18 @@ def _entity_page(
     form_record = selected["id"] if selected else "new"
     with st.form(f"{singular}_form_{form_record}", clear_on_submit=True):
         values = fields(selected) if fields else {}
-        save_clicked, delete_clicked, clear_clicked = _form_actions(selected is not None)
+        save_clicked, delete_clicked, clear_clicked = _form_actions(
+            selected is not None
+        )
         if clear_clicked:
             st.session_state[f"reset_{table_key}"] = True
             st.rerun()
+
         try:
             if save_clicked:
                 save(entity_id=selected["id"] if selected else None, **values)
                 _finish_action(connection, f"{singular.title()} saved.")
+
             if delete_clicked and selected:
                 st.session_state[f"reset_{table_key}"] = True
                 delete(selected["id"])
@@ -367,16 +390,27 @@ def venues_page(service: RugbyService, connection: Any) -> None:
         """
         return {
             "name": st.text_input("Name *", value=row["name"] if row else ""),
-            "town_city": st.text_input("Town/City", value=(row["town_city"] or "") if row else ""),
+            "town_city": st.text_input(
+                "Town/City", value=(row["town_city"] or "") if row else ""
+            ),
             "country_id": _select(
-                "Country", country_options, row["country_id"] if row else None,
+                "Country",
+                country_options,
+                row["country_id"] if row else None,
                 optional=True,
             ),
         }
 
-    _entity_page("Venues", "venue", records, fields, service.save_venue,
-                 lambda entity_id: service.delete("venue", entity_id),
-                 {"name": "Name", "town_city": "Town/City", "country": "Country"}, connection)
+    _entity_page(
+        "Venues",
+        "venue",
+        records,
+        fields,
+        service.save_venue,
+        lambda entity_id: service.delete("venue", entity_id),
+        {"name": "Name", "town_city": "Town/City", "country": "Country"},
+        connection,
+    )
 
 
 def teams_page(service: RugbyService, connection: Any) -> None:
@@ -393,8 +427,10 @@ def teams_page(service: RugbyService, connection: Any) -> None:
     venue_names = {row["id"]: row["name"] for row in venues}
     if not venues or not countries:
         st.header("Teams")
-        missing = "countries and venues" if not countries and not venues else (
-            "countries" if not countries else "a venue"
+        missing = (
+            "countries and venues"
+            if not countries and not venues
+            else ("countries" if not countries else "a venue")
         )
         st.warning(f"Import {missing} before adding a team.")
         return
@@ -416,16 +452,31 @@ def teams_page(service: RugbyService, connection: Any) -> None:
                 index=GENDERS.index(row["gender"]) if row else None,
                 placeholder="Select a category",
             ),
-            "home_venue_id": _select("Home venue *", venue_options, row["home_venue_id"] if row else None),
+            "home_venue_id": _select(
+                "Home venue *", venue_options, row["home_venue_id"] if row else None
+            ),
         }
 
-    display_rows = [{**row, "home_venue": venue_names.get(row["home_venue_id"], "")} for row in records]
-    _entity_page("Teams", "team", display_rows, fields, service.save_team,
-                 lambda entity_id: service.delete("team", entity_id),
-                 {
-                     "name": "Name", "country": "Country", "gender": "Category",
-                     "home_venue": "Home venue",
-                 }, connection, gender_filter_key="teams_gender_filter")
+    display_rows = [
+        {**row, "home_venue": venue_names.get(row["home_venue_id"], "")}
+        for row in records
+    ]
+    _entity_page(
+        "Teams",
+        "team",
+        display_rows,
+        fields,
+        service.save_team,
+        lambda entity_id: service.delete("team", entity_id),
+        {
+            "name": "Name",
+            "country": "Country",
+            "gender": "Category",
+            "home_venue": "Home venue",
+        },
+        connection,
+        gender_filter_key="teams_gender_filter",
+    )
 
 
 def competitions_page(service: RugbyService, connection: Any) -> None:
@@ -447,7 +498,9 @@ def competitions_page(service: RugbyService, connection: Any) -> None:
         """
         return {
             "name": st.text_input("Name *", value=row["name"] if row else ""),
-            "season": st.text_input("Season *", value=row["season"] if row else "", placeholder="2025/26"),
+            "season": st.text_input(
+                "Season *", value=row["season"] if row else "", placeholder="2025/26"
+            ),
             "gender": st.selectbox(
                 "Category *",
                 GENDERS,
@@ -459,9 +512,12 @@ def competitions_page(service: RugbyService, connection: Any) -> None:
                 ruleset_options,
                 index=(
                     ruleset_options.index(row["ruleset"] or "")
-                    if row and (row["ruleset"] or "") in ruleset_options else None
+                    if row and (row["ruleset"] or "") in ruleset_options
+                    else None
                 ),
-                format_func=lambda value: "No league table" if value == "" else rulesets[value].label,
+                format_func=lambda value: (
+                    "No league table" if value == "" else rulesets[value].label
+                ),
                 placeholder="Select a league-table ruleset (optional)",
             ),
             "hemisphere_aware": st.checkbox(
@@ -474,17 +530,30 @@ def competitions_page(service: RugbyService, connection: Any) -> None:
     display_rows = [
         {
             **row,
-            "ruleset_label": rulesets[row["ruleset"]].label if row.get("ruleset") in rulesets else "—",
+            "ruleset_label": rulesets[row["ruleset"]].label
+            if row.get("ruleset") in rulesets
+            else "—",
             "hemisphere_aware_label": "Yes" if row.get("hemisphere_aware") else "No",
         }
         for row in records
     ]
-    _entity_page("Competitions", "competition", display_rows,
-                 fields, service.save_competition,
-                 lambda entity_id: service.delete("competition", entity_id),
-                 {"name": "Name", "season": "Season", "gender": "Category",
-                  "ruleset_label": "Ruleset", "hemisphere_aware_label": "Hemisphere aware"},
-                 connection, gender_filter_key="competitions_gender_filter")
+    _entity_page(
+        "Competitions",
+        "competition",
+        display_rows,
+        fields,
+        service.save_competition,
+        lambda entity_id: service.delete("competition", entity_id),
+        {
+            "name": "Name",
+            "season": "Season",
+            "gender": "Category",
+            "ruleset_label": "Ruleset",
+            "hemisphere_aware_label": "Hemisphere aware",
+        },
+        connection,
+        gender_filter_key="competitions_gender_filter",
+    )
 
 
 def referees_page(service: RugbyService, connection: Any) -> None:
@@ -504,8 +573,16 @@ def referees_page(service: RugbyService, connection: Any) -> None:
         """
         return {"name": st.text_input("Name *", value=row["name"] if row else "")}
 
-    _entity_page("Referees", "referee", records, fields, service.save_referee,
-                 lambda entity_id: service.delete("referee", entity_id), {"name": "Name"}, connection)
+    _entity_page(
+        "Referees",
+        "referee",
+        records,
+        fields,
+        service.save_referee,
+        lambda entity_id: service.delete("referee", entity_id),
+        {"name": "Name"},
+        connection,
+    )
 
 
 def countries_page(service: RugbyService, connection: Any) -> None:
@@ -536,7 +613,11 @@ def countries_page(service: RugbyService, connection: Any) -> None:
         }
 
     _entity_page(
-        "Countries", "country", records, fields, service.save_country,
+        "Countries",
+        "country",
+        records,
+        fields,
+        service.save_country,
         lambda entity_id: service.delete("country", entity_id),
         {"name": "Name", "hemisphere": "Hemisphere"},
         connection,
@@ -565,28 +646,40 @@ def rulesets_page(service: RugbyService, connection: Any) -> None:
         identity, structure = st.columns(2)
         with identity:
             identifier = st.text_input(
-                "Identifier *", value=row["identifier"] if row else "",
+                "Identifier *",
+                value=row["identifier"] if row else "",
                 disabled=row is not None,
             )
             label = st.text_input("Label *", value=row["label"] if row else "")
             team_count = st.number_input(
-                "Team count", min_value=2, step=1,
-                value=row["team_count"] if row and row["team_count"] is not None else None,
+                "Team count",
+                min_value=2,
+                step=1,
+                value=row["team_count"]
+                if row and row["team_count"] is not None
+                else None,
             )
             matches_per_team = st.number_input(
-                "Matches per team", min_value=1, step=1,
+                "Matches per team",
+                min_value=1,
+                step=1,
                 value=(
                     row["matches_per_team"]
-                    if row and row["matches_per_team"] is not None else None
+                    if row and row["matches_per_team"] is not None
+                    else None
                 ),
             )
+
         with structure:
             playoff_teams = st.number_input(
-                "Play-off teams", min_value=0, step=1,
+                "Play-off teams",
+                min_value=0,
+                step=1,
                 value=int(row["playoff_teams"]) if row else 0,
             )
             single_round_robin = st.checkbox(
-                "Single round robin", value=bool(row["single_round_robin"]) if row else False
+                "Single round robin",
+                value=bool(row["single_round_robin"]) if row else False,
             )
             home_and_away = st.checkbox(
                 "Home and away", value=bool(row["home_and_away"]) if row else False
@@ -611,7 +704,9 @@ def rulesets_page(service: RugbyService, connection: Any) -> None:
         for index, (key, label_text, default) in enumerate(score_fields):
             with score_columns[index % 4]:
                 scoring[key] = st.number_input(
-                    label_text, min_value=0, step=1,
+                    label_text,
+                    min_value=0,
+                    step=1,
                     value=int(row[key]) if row else default,
                 )
 
@@ -628,8 +723,11 @@ def rulesets_page(service: RugbyService, connection: Any) -> None:
                 "Share equal positions",
                 value=bool(row["share_equal_positions"]) if row else False,
             )
+
         with awards_column:
-            champion = st.checkbox("Champion", value=bool(row["champion"]) if row else False)
+            champion = st.checkbox(
+                "Champion", value=bool(row["champion"]) if row else False
+            )
             grand_slam = st.checkbox(
                 "Grand Slam", value=bool(row["grand_slam"]) if row else False
             )
@@ -643,6 +741,7 @@ def rulesets_page(service: RugbyService, connection: Any) -> None:
                 "Triple Crown teams (JSON)",
                 value=row["triple_crown_teams"] if row else "[]",
             )
+
         return {
             "identifier": identifier,
             "label": label,
@@ -665,11 +764,18 @@ def rulesets_page(service: RugbyService, connection: Any) -> None:
         }
 
     _entity_page(
-        "Rulesets", "ruleset", records, fields, service.save_ruleset,
+        "Rulesets",
+        "ruleset",
+        records,
+        fields,
+        service.save_ruleset,
         service.delete_ruleset,
         {
-            "identifier": "Identifier", "label": "Label", "team_count": "Teams",
-            "matches_per_team": "Matches/team", "win_points": "Win points",
+            "identifier": "Identifier",
+            "label": "Label",
+            "team_count": "Teams",
+            "matches_per_team": "Matches/team",
+            "win_points": "Win points",
             "tie_breakers": "Tie breakers",
         },
         connection,
@@ -688,10 +794,18 @@ def matches_page(service: RugbyService, connection: Any) -> None:
     st.header("Matches")
     # Venues are optional because international fixtures can be announced before
     # their ground is confirmed; competitions and two teams remain prerequisites.
-    missing = [name for name, records in (("competition", competitions), ("two teams", teams if len(teams) >= 2 else [])) if not records]
+    missing = [
+        name
+        for name, records in (
+            ("competition", competitions),
+            ("two teams", teams if len(teams) >= 2 else []),
+        )
+        if not records
+    ]
     if missing:
         st.warning("Before adding a match, add " + ", ".join(missing) + ".")
         return
+
     selected_competition_id = _select(
         "Competition",
         _options(competitions, lambda row: f"{row['name']} — {row['season']}"),
@@ -700,24 +814,37 @@ def matches_page(service: RugbyService, connection: Any) -> None:
     if selected_competition_id is None:
         st.info("Select a competition to view its matches.")
         return
+
     matches = service.list_matches(int(selected_competition_id))
     selected = None
     table_key = f"matches_table_{selected_competition_id}"
     if matches:
         # Keep venue beside the round so the fixture context is visible before
         # the competing teams, with a fallback for grounds still to be confirmed.
-        table = pd.DataFrame([{
-            "Date": row["match_date"], "Competition": f"{row['competition_name']} {row['competition_season']}",
-            "Round": row["round"] or "—", "Venue": row["venue_name"] or "TBC",
-            "Home": row["home_team_name"],
-            "Home Country": row["home_team_country"],
-            "Away": row["away_team_name"],
-            "Away Country": row["away_team_country"],
-            "Score": "Fixture" if row["home_score"] is None else f"{row['home_score']}–{row['away_score']}",
-            "Tries": "Fixture" if row["home_tries"] is None else f"{row['home_tries']}–{row['away_tries']}",
-        } for row in matches])
+        table = pd.DataFrame(
+            [
+                {
+                    "Date": row["match_date"],
+                    "Competition": f"{row['competition_name']} {row['competition_season']}",
+                    "Round": row["round"] or "—",
+                    "Venue": row["venue_name"] or "TBC",
+                    "Home": row["home_team_name"],
+                    "Home Country": row["home_team_country"],
+                    "Away": row["away_team_name"],
+                    "Away Country": row["away_team_country"],
+                    "Score": "Fixture"
+                    if row["home_score"] is None
+                    else f"{row['home_score']}–{row['away_score']}",
+                    "Tries": "Fixture"
+                    if row["home_tries"] is None
+                    else f"{row['home_tries']}–{row['away_tries']}",
+                }
+                for row in matches
+            ]
+        )
         if st.session_state.pop(f"reset_{table_key}", False):
             st.session_state[table_key] = {"selection": {"rows": []}}
+
         event = st.dataframe(
             _style_match_results(table, matches),
             width="stretch",
@@ -727,7 +854,9 @@ def matches_page(service: RugbyService, connection: Any) -> None:
             selection_mode="single-row",
         )
         selected = _selected_record(matches, event.selection.rows)
-        st.caption("Select a match row to edit it, or use the blank form to add a new match.")
+        st.caption(
+            "Select a match row to edit it, or use the blank form to add a new match."
+        )
     else:
         st.info("No matches have been recorded yet.")
 
@@ -744,15 +873,29 @@ def matches_page(service: RugbyService, connection: Any) -> None:
             value=(selected["round"] or "") if selected else "",
             placeholder="e.g. 1, Quarter-Final, Semi-Final, or Final",
         )
-        match_date = st.date_input("Date *", value=date.fromisoformat(selected["match_date"]) if selected else date.today())
-        kickoff = st.text_input("Kick-off time", value=(selected["kickoff_time"] or "") if selected else "", placeholder="15:00")
+        match_date = st.date_input(
+            "Date *",
+            value=date.fromisoformat(selected["match_date"])
+            if selected
+            else date.today(),
+        )
+        kickoff = st.text_input(
+            "Kick-off time",
+            value=(selected["kickoff_time"] or "") if selected else "",
+            placeholder="15:00",
+        )
         venue_id = _select(
             "Venue",
             _options(venues),
             selected["venue_id"] if selected else None,
             optional=True,
         )
-        referee_id = _select("Referee", _options(referees), selected["referee_id"] if selected else None, optional=True)
+        referee_id = _select(
+            "Referee",
+            _options(referees),
+            selected["referee_id"] if selected else None,
+            optional=True,
+        )
         left, right = st.columns(2)
         with left:
             home_team_id = _select(
@@ -760,30 +903,67 @@ def matches_page(service: RugbyService, connection: Any) -> None:
                 _options(teams, lambda row: f"{row['name']} — {row['country']}"),
                 selected["home_team_id"] if selected else None,
             )
-            home_tries = st.text_input("Home tries", value=str(selected["home_tries"]) if selected and selected["home_tries"] is not None else "")
-            home_score = st.text_input("Home score", value=str(selected["home_score"]) if selected and selected["home_score"] is not None else "")
+            home_tries = st.text_input(
+                "Home tries",
+                value=str(selected["home_tries"])
+                if selected and selected["home_tries"] is not None
+                else "",
+            )
+            home_score = st.text_input(
+                "Home score",
+                value=str(selected["home_score"])
+                if selected and selected["home_score"] is not None
+                else "",
+            )
+
         with right:
             away_team_id = _select(
                 "Away team *",
                 _options(teams, lambda row: f"{row['name']} — {row['country']}"),
                 selected["away_team_id"] if selected else None,
             )
-            away_tries = st.text_input("Away tries", value=str(selected["away_tries"]) if selected and selected["away_tries"] is not None else "")
-            away_score = st.text_input("Away score", value=str(selected["away_score"]) if selected and selected["away_score"] is not None else "")
-        st.caption("Leave all four try and score fields blank to save a future fixture.")
-        save_clicked, delete_clicked, clear_clicked = _form_actions(selected is not None)
+            away_tries = st.text_input(
+                "Away tries",
+                value=str(selected["away_tries"])
+                if selected and selected["away_tries"] is not None
+                else "",
+            )
+            away_score = st.text_input(
+                "Away score",
+                value=str(selected["away_score"])
+                if selected and selected["away_score"] is not None
+                else "",
+            )
+
+        st.caption(
+            "Leave all four try and score fields blank to save a future fixture."
+        )
+        save_clicked, delete_clicked, clear_clicked = _form_actions(
+            selected is not None
+        )
         if clear_clicked:
             st.session_state[f"reset_{table_key}"] = True
             st.rerun()
+
         try:
             if save_clicked:
                 service.save_match(
-                    entity_id=selected["id"] if selected else None, competition_id=competition_id,
-                    round=round_name, venue_id=venue_id, referee_id=referee_id, match_date=match_date,
-                    kickoff_time=kickoff, home_team_id=home_team_id, away_team_id=away_team_id,
-                    home_tries=home_tries, away_tries=away_tries, home_score=home_score, away_score=away_score,
+                    entity_id=selected["id"] if selected else None,
+                    competition_id=competition_id,
+                    round=round_name,
+                    venue_id=venue_id,
+                    referee_id=referee_id,
+                    match_date=match_date,
+                    kickoff_time=kickoff,
+                    home_team_id=home_team_id,
+                    away_team_id=away_team_id,
+                    home_tries=home_tries,
+                    away_tries=away_tries,
+                    home_score=home_score,
+                    away_score=away_score,
                 )
                 _finish_action(connection, "Match saved.")
+
             if delete_clicked and selected:
                 st.session_state[f"reset_{table_key}"] = True
                 service.delete("match", selected["id"])
@@ -850,125 +1030,267 @@ def _render_team_form(report: TeamFormReport) -> None:
     st.header(f"{report.team} — Recent form")
     st.caption(f"{report.competition} · {report.season} · oldest to most recent")
     st.download_button(
-        "Download PDF", render_team_form_pdf(report),
-        file_name=team_form_filename(report), mime="application/pdf",
-        type="primary", key="team_form_pdf",
+        "Download PDF",
+        render_team_form_pdf(report),
+        file_name=team_form_filename(report),
+        mime="application/pdf",
+        type="primary",
+        key="team_form_pdf",
     )
     st.subheader("Report overview")
-    _metric_cards([
-        ("Requested window", report.requested_window),
-        ("Completed available", len(report.season_matches)),
-        ("Matches included", report.played),
-        ("Date range", f"{report.matches[0].match_date} to {report.matches[-1].match_date}"),
-    ])
+    _metric_cards(
+        [
+            ("Requested window", report.requested_window),
+            ("Completed available", len(report.season_matches)),
+            ("Matches included", report.played),
+            (
+                "Date range",
+                f"{report.matches[0].match_date} to {report.matches[-1].match_date}",
+            ),
+        ]
+    )
     if report.played < report.requested_window:
-        st.info(f"Only {report.played} completed match(es) are available, so all have been included.")
+        st.info(
+            f"Only {report.played} completed match(es) are available, so all have been included."
+        )
 
     st.subheader("Current form summary")
-    _metric_cards([
-        ("Played", report.played), ("Won", report.won),
-        ("Drawn", report.drawn), ("Lost", report.lost),
-        ("Win percentage", f"{report.win_percentage:.1f}%"),
-    ])
-    _metric_cards([
-        ("Points scored", report.points_for), ("Points conceded", report.points_against),
-        ("Points difference", f"{report.points_for - report.points_against:+d}"),
-        ("Tries scored", report.tries_for if report.tries_for is not None else "Unavailable"),
-        ("Tries conceded", report.tries_against if report.tries_against is not None else "Unavailable"),
-        ("Competition points", report.competition_points),
-    ])
+    _metric_cards(
+        [
+            ("Played", report.played),
+            ("Won", report.won),
+            ("Drawn", report.drawn),
+            ("Lost", report.lost),
+            ("Win percentage", f"{report.win_percentage:.1f}%"),
+        ]
+    )
+    _metric_cards(
+        [
+            ("Points scored", report.points_for),
+            ("Points conceded", report.points_against),
+            ("Points difference", f"{report.points_for - report.points_against:+d}"),
+            (
+                "Tries scored",
+                report.tries_for if report.tries_for is not None else "Unavailable",
+            ),
+            (
+                "Tries conceded",
+                report.tries_against
+                if report.tries_against is not None
+                else "Unavailable",
+            ),
+            ("Competition points", report.competition_points),
+        ]
+    )
 
     st.subheader("Form sequence")
     st.markdown(f"### {report.form_sequence}")
     st.caption("W = win · D = draw · L = loss")
 
     st.subheader("Recent results")
-    st.dataframe(pd.DataFrame([{
-        "Date": match.match_date, "Round / stage": match.round,
-        "Match type": "Knockout" if match.knockout else "League",
-        "Home/Away": match.location, "Opponent": match.opponent, "Venue": match.venue,
-        "Score": match.score, "Result": match.result,
-        "Points scored": match.points_for, "Points conceded": match.points_against,
-        "Tries scored": match.tries_for, "Tries conceded": match.tries_against,
-        "Margin": match.margin,
-        "Competition points": match.competition_points if match.competition_points is not None else "—",
-    } for match in reversed(report.matches)]), hide_index=True, width="stretch")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Date": match.match_date,
+                    "Round / stage": match.round,
+                    "Match type": "Knockout" if match.knockout else "League",
+                    "Home/Away": match.location,
+                    "Opponent": match.opponent,
+                    "Venue": match.venue,
+                    "Score": match.score,
+                    "Result": match.result,
+                    "Points scored": match.points_for,
+                    "Points conceded": match.points_against,
+                    "Tries scored": match.tries_for,
+                    "Tries conceded": match.tries_against,
+                    "Margin": match.margin,
+                    "Competition points": match.competition_points
+                    if match.competition_points is not None
+                    else "—",
+                }
+                for match in reversed(report.matches)
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
 
     chart_left, chart_right = st.columns(2)
     with chart_left:
         st.subheader("Results breakdown")
-        st.bar_chart(pd.DataFrame(
-            {"Matches": [report.won, report.drawn, report.lost]},
-            index=["Wins", "Draws", "Losses"],
-        ))
+        st.bar_chart(
+            pd.DataFrame(
+                {"Matches": [report.won, report.drawn, report.lost]},
+                index=["Wins", "Draws", "Losses"],
+            )
+        )
+
     with chart_right:
         st.subheader("Scoring form")
-        st.line_chart(pd.DataFrame({
-            "Points scored": [match.points_for for match in report.matches],
-            "Points conceded": [match.points_against for match in report.matches],
-        }, index=[f"{match.match_date} · {match.opponent}" for match in report.matches]))
+        st.line_chart(
+            pd.DataFrame(
+                {
+                    "Points scored": [match.points_for for match in report.matches],
+                    "Points conceded": [
+                        match.points_against for match in report.matches
+                    ],
+                },
+                index=[
+                    f"{match.match_date} · {match.opponent}" for match in report.matches
+                ],
+            )
+        )
 
     if report.tries_for is not None:
         st.subheader("Try-scoring form")
-        st.bar_chart(pd.DataFrame({
-            "Tries scored": [match.tries_for for match in report.matches],
-            "Tries conceded": [match.tries_against for match in report.matches],
-        }, index=[f"{match.match_date} · {match.opponent}" for match in report.matches]))
+        st.bar_chart(
+            pd.DataFrame(
+                {
+                    "Tries scored": [match.tries_for for match in report.matches],
+                    "Tries conceded": [match.tries_against for match in report.matches],
+                },
+                index=[
+                    f"{match.match_date} · {match.opponent}" for match in report.matches
+                ],
+            )
+        )
 
     st.subheader("Home and away form")
-    location_rows = [team_form_location_record(report, location) for location in ("Home", "Away")]
+    location_rows = [
+        team_form_location_record(report, location) for location in ("Home", "Away")
+    ]
     for row in location_rows:
         row["Win %"] = f"{row['Win %']:.1f}%" if row["Win %"] is not None else "—"
+
     st.dataframe(pd.DataFrame(location_rows), hide_index=True, width="stretch")
-    st.caption("Match counts are shown because short home and away samples should be interpreted cautiously.")
+    st.caption(
+        "Match counts are shown because short home and away samples should be interpreted cautiously."
+    )
 
     streak_type, streak = report.current_streak
     st.subheader("Current streak")
-    _metric_cards([
-        ("Streak type", streak_type), ("Matches", len(streak)),
-        ("Began", streak[0].match_date),
-        ("Opponents", ", ".join(match.opponent for match in streak)),
-    ])
+    _metric_cards(
+        [
+            ("Streak type", streak_type),
+            ("Matches", len(streak)),
+            ("Began", streak[0].match_date),
+            ("Opponents", ", ".join(match.opponent for match in streak)),
+        ]
+    )
 
     st.subheader("Comparison with season performance")
     recent_average_for = report.points_for / report.played
     recent_average_against = report.points_against / report.played
-    season_for = sum(match.points_for for match in report.season_matches) / len(report.season_matches)
-    season_against = sum(match.points_against for match in report.season_matches) / len(report.season_matches)
-    recent_tries = report.tries_for / report.played if report.tries_for is not None else None
+    season_for = sum(match.points_for for match in report.season_matches) / len(
+        report.season_matches
+    )
+    season_against = sum(match.points_against for match in report.season_matches) / len(
+        report.season_matches
+    )
+    recent_tries = (
+        report.tries_for / report.played if report.tries_for is not None else None
+    )
     season_tries_total = (
         sum(int(match.tries_for) for match in report.season_matches)
-        if all(match.tries_for is not None for match in report.season_matches) else None
+        if all(match.tries_for is not None for match in report.season_matches)
+        else None
     )
-    season_tries = season_tries_total / len(report.season_matches) if season_tries_total is not None else None
-    _metric_cards([
-        ("Assessment", report.season_assessment),
-        ("Recent win %", f"{report.win_percentage:.1f}%"),
-        ("Season win %", f"{report.season_win_percentage:.1f}%"),
-        ("Difference", f"{report.win_percentage - report.season_win_percentage:+.1f} points"),
-    ])
-    st.dataframe(pd.DataFrame([
-        {"Measure": "Average points scored", "Recent form": recent_average_for, "Season": season_for},
-        {"Measure": "Average points conceded", "Recent form": recent_average_against, "Season": season_against},
-        {"Measure": "Average tries scored", "Recent form": recent_tries, "Season": season_tries},
-        {"Measure": "Points difference / match", "Recent form": recent_average_for - recent_average_against, "Season": season_for - season_against},
-    ]).round(1), hide_index=True, width="stretch")
-    st.caption("Better/worse means a win-rate difference of at least 10 percentage points.")
+    season_tries = (
+        season_tries_total / len(report.season_matches)
+        if season_tries_total is not None
+        else None
+    )
+    _metric_cards(
+        [
+            ("Assessment", report.season_assessment),
+            ("Recent win %", f"{report.win_percentage:.1f}%"),
+            ("Season win %", f"{report.season_win_percentage:.1f}%"),
+            (
+                "Difference",
+                f"{report.win_percentage - report.season_win_percentage:+.1f} points",
+            ),
+        ]
+    )
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Measure": "Average points scored",
+                    "Recent form": recent_average_for,
+                    "Season": season_for,
+                },
+                {
+                    "Measure": "Average points conceded",
+                    "Recent form": recent_average_against,
+                    "Season": season_against,
+                },
+                {
+                    "Measure": "Average tries scored",
+                    "Recent form": recent_tries,
+                    "Season": season_tries,
+                },
+                {
+                    "Measure": "Points difference / match",
+                    "Recent form": recent_average_for - recent_average_against,
+                    "Season": season_for - season_against,
+                },
+            ]
+        ).round(1),
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        "Better/worse means a win-rate difference of at least 10 percentage points."
+    )
 
     trend, change = report.trend
     st.subheader("Form trend")
-    _metric_cards([("Direction", trend), ("Points-difference change", "—" if change is None else f"{change:+.1f} per match")])
+    _metric_cards(
+        [
+            ("Direction", trend),
+            (
+                "Points-difference change",
+                "—" if change is None else f"{change:+.1f} per match",
+            ),
+        ]
+    )
     if change is not None:
         split = report.played // 2
-        periods = (("Earlier", report.matches[:split]), ("Later", report.matches[split:]))
-        st.dataframe(pd.DataFrame([{
-            "Period": label, "Matches": len(matches),
-            "Win %": sum(match.result == "W" for match in matches) / len(matches) * 100,
-            "Avg points scored": sum(match.points_for for match in matches) / len(matches),
-            "Avg points conceded": sum(match.points_against for match in matches) / len(matches),
-            "Points difference / match": sum(match.margin for match in matches) / len(matches),
-        } for label, matches in periods]).round(1), hide_index=True, width="stretch")
-    st.caption("The selected period is split into earlier and later matches. A change of at least 5 points per match indicates improving or declining form. This is descriptive, not predictive.")
+        periods = (
+            ("Earlier", report.matches[:split]),
+            ("Later", report.matches[split:]),
+        )
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Period": label,
+                        "Matches": len(matches),
+                        "Win %": sum(match.result == "W" for match in matches)
+                        / len(matches)
+                        * 100,
+                        "Avg points scored": sum(match.points_for for match in matches)
+                        / len(matches),
+                        "Avg points conceded": sum(
+                            match.points_against for match in matches
+                        )
+                        / len(matches),
+                        "Points difference / match": sum(
+                            match.margin for match in matches
+                        )
+                        / len(matches),
+                    }
+                    for label, matches in periods
+                ]
+            ).round(1),
+            hide_index=True,
+            width="stretch",
+        )
+
+    st.caption(
+        "The selected period is split into earlier and later matches. A change of at least 5 points per match indicates improving or declining form. This is descriptive, not predictive."
+    )
 
 
 def _render_competition_summary(report: CompetitionSummaryReport) -> None:
@@ -988,70 +1310,124 @@ def _render_competition_summary(report: CompetitionSummaryReport) -> None:
     )
 
     st.subheader("Competition overview")
-    _metric_cards([
-        ("Teams", report.team_count),
-        ("Completed matches", report.completed_matches),
-        ("Scheduled matches", report.scheduled_matches),
-        ("Total tries", report.total_tries if report.total_tries is not None else "Unavailable"),
-        ("Total points", report.total_points),
-    ])
+    _metric_cards(
+        [
+            ("Teams", report.team_count),
+            ("Completed matches", report.completed_matches),
+            ("Scheduled matches", report.scheduled_matches),
+            (
+                "Total tries",
+                report.total_tries if report.total_tries is not None else "Unavailable",
+            ),
+            ("Total points", report.total_points),
+        ]
+    )
 
     st.subheader("Final league table")
     table_columns = ("Pos", "Team", "P", "W", "D", "L", "PF", "PA", "PD", "Pts")
-    st.dataframe(pd.DataFrame([
-        {column: row[column] for column in table_columns} for row in report.league_table
-    ]), hide_index=True, width="stretch")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {column: row[column] for column in table_columns}
+                for row in report.league_table
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
     if report.table_provisional_notes:
         st.caption("Table is provisional: " + "; ".join(report.table_provisional_notes))
 
     st.subheader("Competition statistics")
-    _metric_cards([
-        ("Average points", f"{report.average_points:.1f}"),
-        ("Average tries", f"{report.average_tries:.1f}" if report.average_tries is not None else "Unavailable"),
-        ("Home wins", report.home_wins),
-        ("Away wins", report.away_wins),
-        ("Draws", report.draws),
-    ])
+    _metric_cards(
+        [
+            ("Average points", f"{report.average_points:.1f}"),
+            (
+                "Average tries",
+                f"{report.average_tries:.1f}"
+                if report.average_tries is not None
+                else "Unavailable",
+            ),
+            ("Home wins", report.home_wins),
+            ("Away wins", report.away_wins),
+            ("Draws", report.draws),
+        ]
+    )
     highlights = (
         ("Highest-scoring match", report.highest_scoring, "total_points"),
         ("Lowest-scoring match", report.lowest_scoring, "total_points"),
         ("Largest winning margin", report.largest_margin, "winning_margin"),
     )
-    st.dataframe(pd.DataFrame([{
-        "Highlight": label,
-        "Match": match.context if match else "No completed match",
-        "Points / margin": getattr(match, measure) if match else None,
-    } for label, match, measure in highlights]), hide_index=True, width="stretch")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Highlight": label,
+                    "Match": match.context if match else "No completed match",
+                    "Points / margin": getattr(match, measure) if match else None,
+                }
+                for label, match, measure in highlights
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
 
     st.subheader("Team rankings")
-    st.dataframe(pd.DataFrame(competition_team_rankings(report)), hide_index=True, width="stretch")
+    st.dataframe(
+        pd.DataFrame(competition_team_rankings(report)),
+        hide_index=True,
+        width="stretch",
+    )
 
     st.subheader("Home and away performance")
     denominator = report.completed_matches or 1
-    outcomes = pd.DataFrame({"Percentage": [
-        report.home_wins / denominator * 100,
-        report.away_wins / denominator * 100,
-        report.draws / denominator * 100,
-    ]}, index=["Home wins", "Away wins", "Draws"])
-    _metric_cards([(label, f"{value:.1f}%") for label, value in outcomes["Percentage"].items()])
+    outcomes = pd.DataFrame(
+        {
+            "Percentage": [
+                report.home_wins / denominator * 100,
+                report.away_wins / denominator * 100,
+                report.draws / denominator * 100,
+            ]
+        },
+        index=["Home wins", "Away wins", "Draws"],
+    )
+    _metric_cards(
+        [(label, f"{value:.1f}%") for label, value in outcomes["Percentage"].items()]
+    )
     st.bar_chart(outcomes, y_label="Percentage of completed matches")
 
     st.subheader("Scoring distribution and winning margins")
     chart_left, chart_right = st.columns(2)
     with chart_left:
         st.markdown("**Points scored per match**")
-        scoring = pd.Series([match.total_points for match in report.matches]).value_counts().sort_index()
-        st.bar_chart(scoring.rename("Matches"), x_label="Total match points", y_label="Matches")
+        scoring = (
+            pd.Series([match.total_points for match in report.matches])
+            .value_counts()
+            .sort_index()
+        )
+        st.bar_chart(
+            scoring.rename("Matches"), x_label="Total match points", y_label="Matches"
+        )
+
     with chart_right:
         st.markdown("**Winning margins**")
-        margins = pd.Series([match.winning_margin for match in report.matches]).value_counts().sort_index()
-        st.bar_chart(margins.rename("Matches"), x_label="Points (draws = 0)", y_label="Matches")
+        margins = (
+            pd.Series([match.winning_margin for match in report.matches])
+            .value_counts()
+            .sort_index()
+        )
+        st.bar_chart(
+            margins.rename("Matches"), x_label="Points (draws = 0)", y_label="Matches"
+        )
 
     st.subheader("Results by round")
     rounds = competition_round_summary(report)
     round_table = pd.DataFrame(rounds)
     if not round_table.empty:
-        round_table["Average points"] = round_table["Average points"].map(lambda value: round(value, 1))
+        round_table["Average points"] = round_table["Average points"].map(
+            lambda value: round(value, 1)
+        )
         st.dataframe(round_table, hide_index=True, width="stretch")
         st.line_chart(
             round_table.set_index("Round")[["Average points"]],
@@ -1061,18 +1437,47 @@ def _render_competition_summary(report: CompetitionSummaryReport) -> None:
         st.info("No completed matches to summarise by round.")
 
     st.subheader("Highest-scoring matches")
-    highest = sorted(report.matches, key=lambda match: (-match.total_points, match.match_date))[:10]
-    st.dataframe(pd.DataFrame([{
-        "Date": match.match_date, "Round": match.round, "Home": match.home_team,
-        "Away": match.away_team, "Score": match.score, "Total points": match.total_points,
-    } for match in highest]), hide_index=True, width="stretch")
+    highest = sorted(
+        report.matches, key=lambda match: (-match.total_points, match.match_date)
+    )[:10]
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Date": match.match_date,
+                    "Round": match.round,
+                    "Home": match.home_team,
+                    "Away": match.away_team,
+                    "Score": match.score,
+                    "Total points": match.total_points,
+                }
+                for match in highest
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
 
     st.subheader("Closest matches")
-    closest = sorted(report.matches, key=lambda match: (match.winning_margin, match.match_date))[:10]
-    st.dataframe(pd.DataFrame([{
-        "Date": match.match_date, "Home": match.home_team, "Away": match.away_team,
-        "Score": match.score, "Winning margin": match.winning_margin,
-    } for match in closest]), hide_index=True, width="stretch")
+    closest = sorted(
+        report.matches, key=lambda match: (match.winning_margin, match.match_date)
+    )[:10]
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Date": match.match_date,
+                    "Home": match.home_team,
+                    "Away": match.away_team,
+                    "Score": match.score,
+                    "Winning margin": match.winning_margin,
+                }
+                for match in closest
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
 
 
 def _render_head_to_head(report: HeadToHeadReport) -> None:
@@ -1084,74 +1489,152 @@ def _render_head_to_head(report: HeadToHeadReport) -> None:
     st.header(f"{report.team_a} v {report.team_b}")
     st.caption(f"{report.competition} · {report.season}")
     st.download_button(
-        "Download PDF", render_head_to_head_pdf(report),
-        file_name=head_to_head_filename(report), mime="application/pdf",
-        type="primary", key="head_to_head_pdf",
+        "Download PDF",
+        render_head_to_head_pdf(report),
+        file_name=head_to_head_filename(report),
+        mime="application/pdf",
+        type="primary",
+        key="head_to_head_pdf",
     )
 
     st.subheader("Fixture summary")
-    _metric_cards([
-        ("Competition", report.competition), ("Season", report.season),
-        ("Team A", report.team_a), ("Team B", report.team_b),
-        ("Meetings", report.meetings),
-    ])
+    _metric_cards(
+        [
+            ("Competition", report.competition),
+            ("Season", report.season),
+            ("Team A", report.team_a),
+            ("Team B", report.team_b),
+            ("Meetings", report.meetings),
+        ]
+    )
 
     st.subheader("Overall head-to-head record")
     tries_a = report.team_a_tries if report.team_a_tries is not None else "Unavailable"
     tries_b = report.team_b_tries if report.team_b_tries is not None else "Unavailable"
-    st.dataframe(pd.DataFrame({
-        "Statistic": ["Wins", "Draws", "Losses", "Win percentage", "Points scored", "Points conceded", "Tries scored", "Tries conceded"],
-        report.team_a: [str(report.team_a_wins), str(report.draws), str(report.team_b_wins),
-                        f"{report.team_a_wins / report.meetings:.1%}", str(report.team_a_points),
-                        str(report.team_b_points), str(tries_a), str(tries_b)],
-        report.team_b: [str(report.team_b_wins), str(report.draws), str(report.team_a_wins),
-                        f"{report.team_b_wins / report.meetings:.1%}", str(report.team_b_points),
-                        str(report.team_a_points), str(tries_b), str(tries_a)],
-    }), hide_index=True, width="stretch")
+    st.dataframe(
+        pd.DataFrame(
+            {
+                "Statistic": [
+                    "Wins",
+                    "Draws",
+                    "Losses",
+                    "Win percentage",
+                    "Points scored",
+                    "Points conceded",
+                    "Tries scored",
+                    "Tries conceded",
+                ],
+                report.team_a: [
+                    str(report.team_a_wins),
+                    str(report.draws),
+                    str(report.team_b_wins),
+                    f"{report.team_a_wins / report.meetings:.1%}",
+                    str(report.team_a_points),
+                    str(report.team_b_points),
+                    str(tries_a),
+                    str(tries_b),
+                ],
+                report.team_b: [
+                    str(report.team_b_wins),
+                    str(report.draws),
+                    str(report.team_a_wins),
+                    f"{report.team_b_wins / report.meetings:.1%}",
+                    str(report.team_b_points),
+                    str(report.team_a_points),
+                    str(tries_b),
+                    str(tries_a),
+                ],
+            }
+        ),
+        hide_index=True,
+        width="stretch",
+    )
 
     st.subheader("Home and away record")
-    host_rows = [head_to_head_host_record(report, team) for team in (report.team_a, report.team_b)]
+    host_rows = [
+        head_to_head_host_record(report, team)
+        for team in (report.team_a, report.team_b)
+    ]
     for row in host_rows:
         row["Average points scored"] = round(row["Average points scored"], 1)
         row["Average points conceded"] = round(row["Average points conceded"], 1)
+
     st.dataframe(pd.DataFrame(host_rows), hide_index=True, width="stretch")
 
     st.subheader("Match history")
-    history = pd.DataFrame([{
-        "Date": match.match_date, "Competition": match.competition,
-        "Season": match.season, "Round": match.round, "Venue": match.venue,
-        "Home": match.home_team, "Away": match.away_team, "Score": match.score,
-        "Winner": report.team_a if match.winner == "A" else report.team_b if match.winner == "B" else "Draw",
-    } for match in report.matches])
+    history = pd.DataFrame(
+        [
+            {
+                "Date": match.match_date,
+                "Competition": match.competition,
+                "Season": match.season,
+                "Round": match.round,
+                "Venue": match.venue,
+                "Home": match.home_team,
+                "Away": match.away_team,
+                "Score": match.score,
+                "Winner": report.team_a
+                if match.winner == "A"
+                else report.team_b
+                if match.winner == "B"
+                else "Draw",
+            }
+            for match in report.matches
+        ]
+    )
     st.dataframe(history, hide_index=True, width="stretch")
 
     st.subheader("Results timeline")
-    timeline = pd.DataFrame({
-        report.team_a: [1 if match.winner == "A" else 0 for match in report.matches],
-        "Draw": [1 if match.winner == "Draw" else 0 for match in report.matches],
-        report.team_b: [1 if match.winner == "B" else 0 for match in report.matches],
-    }, index=[match.match_date for match in report.matches])
+    timeline = pd.DataFrame(
+        {
+            report.team_a: [
+                1 if match.winner == "A" else 0 for match in report.matches
+            ],
+            "Draw": [1 if match.winner == "Draw" else 0 for match in report.matches],
+            report.team_b: [
+                1 if match.winner == "B" else 0 for match in report.matches
+            ],
+        },
+        index=[match.match_date for match in report.matches],
+    )
     st.bar_chart(timeline, y_label="Outcome")
 
     st.subheader("Points comparison")
-    points = pd.DataFrame({
-        report.team_a: [match.team_a_points for match in report.matches],
-        report.team_b: [match.team_b_points for match in report.matches],
-    }, index=[match.match_date for match in report.matches])
+    points = pd.DataFrame(
+        {
+            report.team_a: [match.team_a_points for match in report.matches],
+            report.team_b: [match.team_b_points for match in report.matches],
+        },
+        index=[match.match_date for match in report.matches],
+    )
     st.line_chart(points, y_label="Points")
 
     st.subheader("Winning margin")
-    margins = pd.DataFrame({
-        "Margin": [match.margin for match in report.matches]
-    }, index=[match.match_date for match in report.matches])
-    st.bar_chart(margins, y_label=f"Positive = {report.team_a}; negative = {report.team_b}")
+    margins = pd.DataFrame(
+        {"Margin": [match.margin for match in report.matches]},
+        index=[match.match_date for match in report.matches],
+    )
+    st.bar_chart(
+        margins, y_label=f"Positive = {report.team_a}; negative = {report.team_b}"
+    )
 
     st.subheader("Average scores")
-    _metric_cards([
-        (f"{report.team_a} average", f"{report.team_a_points / report.meetings:.1f}"),
-        (f"{report.team_b} average", f"{report.team_b_points / report.meetings:.1f}"),
-        ("Average combined score", f"{(report.team_a_points + report.team_b_points) / report.meetings:.1f}"),
-    ])
+    _metric_cards(
+        [
+            (
+                f"{report.team_a} average",
+                f"{report.team_a_points / report.meetings:.1f}",
+            ),
+            (
+                f"{report.team_b} average",
+                f"{report.team_b_points / report.meetings:.1f}",
+            ),
+            (
+                "Average combined score",
+                f"{(report.team_a_points + report.team_b_points) / report.meetings:.1f}",
+            ),
+        ]
+    )
 
     def context(match: Any) -> str:
         """Format a notable meeting for the results table.
@@ -1161,24 +1644,53 @@ def _render_head_to_head(report: HeadToHeadReport) -> None:
         """
         if match is None:
             return "No qualifying result"
+
         return f"{match.match_date} · {match.competition} {match.season} · {match.venue} · {match.home_team} {match.score} {match.away_team}"
 
     st.subheader("Notable matches")
-    st.dataframe(pd.DataFrame([
-        {"Highlight": f"Largest {report.team_a} victory", "Match": context(report.largest_team_a_victory)},
-        {"Highlight": f"Largest {report.team_b} victory", "Match": context(report.largest_team_b_victory)},
-        {"Highlight": "Highest-scoring match", "Match": context(report.highest_scoring)},
-    ]), hide_index=True, width="stretch")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Highlight": f"Largest {report.team_a} victory",
+                    "Match": context(report.largest_team_a_victory),
+                },
+                {
+                    "Highlight": f"Largest {report.team_b} victory",
+                    "Match": context(report.largest_team_b_victory),
+                },
+                {
+                    "Highlight": "Highest-scoring match",
+                    "Match": context(report.highest_scoring),
+                },
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
 
     st.subheader("Closest matches")
     if report.closest_matches:
-        st.dataframe(pd.DataFrame([{
-            "Date": match.match_date, "Home": match.home_team, "Away": match.away_team,
-            "Score": match.score, "Margin": abs(match.margin),
-            "Three points or fewer": abs(match.margin) <= 3,
-        } for match in report.closest_matches]), hide_index=True, width="stretch")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Date": match.match_date,
+                        "Home": match.home_team,
+                        "Away": match.away_team,
+                        "Score": match.score,
+                        "Margin": abs(match.margin),
+                        "Three points or fewer": abs(match.margin) <= 3,
+                    }
+                    for match in report.closest_matches
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
     else:
         st.info("No meetings were decided by one score (seven points) or fewer.")
+
     st.subheader("Current streak")
     st.write(f"**{report.current_streak}**")
 
@@ -1206,52 +1718,102 @@ def _render_team_summary(report: TeamSummaryReport) -> None:
     )
 
     st.subheader("Season record")
-    _metric_cards([
-        ("Played", report.played), ("Won", report.won), ("Drawn", report.drawn),
-        ("Lost", report.lost), ("Win percentage", f"{report.win_percentage:.1f}%"),
-    ])
+    _metric_cards(
+        [
+            ("Played", report.played),
+            ("Won", report.won),
+            ("Drawn", report.drawn),
+            ("Lost", report.lost),
+            ("Win percentage", f"{report.win_percentage:.1f}%"),
+        ]
+    )
     if report.league:
         st.subheader("League performance")
-        _metric_cards([
-            ("Position", report.league["position"]),
-            ("Competition points", report.league["competition_points"]),
-            ("Points difference", report.league["points_difference"]),
-            ("Champion", "Yes" if report.league["champion"] else "No"),
-        ])
+        _metric_cards(
+            [
+                ("Position", report.league["position"]),
+                ("Competition points", report.league["competition_points"]),
+                ("Points difference", report.league["points_difference"]),
+                ("Champion", "Yes" if report.league["champion"] else "No"),
+            ]
+        )
     else:
-        st.info("League standings do not apply or are not configured for this competition.")
+        st.info(
+            "League standings do not apply or are not configured for this competition."
+        )
 
     st.subheader("Scoring summary")
-    _metric_cards([
-        ("Points scored", report.points_for),
-        ("Points conceded", report.points_against),
-        ("Points difference", report.points_for - report.points_against),
-        ("Average scored", f"{report.points_for / report.played:.1f}" if report.played else "0.0"),
-        ("Average conceded", f"{report.points_against / report.played:.1f}" if report.played else "0.0"),
-    ])
+    _metric_cards(
+        [
+            ("Points scored", report.points_for),
+            ("Points conceded", report.points_against),
+            ("Points difference", report.points_for - report.points_against),
+            (
+                "Average scored",
+                f"{report.points_for / report.played:.1f}" if report.played else "0.0",
+            ),
+            (
+                "Average conceded",
+                f"{report.points_against / report.played:.1f}"
+                if report.played
+                else "0.0",
+            ),
+        ]
+    )
     st.subheader("Try summary")
     if report.tries_for is None or report.tries_against is None:
-        st.info("Try totals are unavailable because one or more completed matches lack try data.")
+        st.info(
+            "Try totals are unavailable because one or more completed matches lack try data."
+        )
     else:
-        _metric_cards([
-            ("Tries scored", report.tries_for),
-            ("Tries conceded", report.tries_against),
-            ("Average scored", f"{report.tries_for / report.played:.1f}" if report.played else "0.0"),
-            ("Average conceded", f"{report.tries_against / report.played:.1f}" if report.played else "0.0"),
-        ])
+        _metric_cards(
+            [
+                ("Tries scored", report.tries_for),
+                ("Tries conceded", report.tries_against),
+                (
+                    "Average scored",
+                    f"{report.tries_for / report.played:.1f}"
+                    if report.played
+                    else "0.0",
+                ),
+                (
+                    "Average conceded",
+                    f"{report.tries_against / report.played:.1f}"
+                    if report.played
+                    else "0.0",
+                ),
+            ]
+        )
 
     st.subheader("Home and away record")
-    st.dataframe(pd.DataFrame([
-        {"Location": label, "P": record["played"], "W": record["won"],
-         "D": record["drawn"], "L": record["lost"], "PF": record["points_for"],
-         "PA": record["points_against"], "PD": record["points_difference"]}
-        for label, record in (("Home", report.home_record), ("Away", report.away_record))
-    ]), hide_index=True, width="stretch")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Location": label,
+                    "P": record["played"],
+                    "W": record["won"],
+                    "D": record["drawn"],
+                    "L": record["lost"],
+                    "PF": record["points_for"],
+                    "PA": record["points_against"],
+                    "PD": record["points_difference"],
+                }
+                for label, record in (
+                    ("Home", report.home_record),
+                    ("Away", report.away_record),
+                )
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
 
     st.subheader("Biggest results")
     st.dataframe(
         pd.DataFrame(team_summary_biggest_results(report)),
-        hide_index=True, width="stretch",
+        hide_index=True,
+        width="stretch",
     )
 
     # Charts include text labels and legends so colour is never the only cue.
@@ -1259,26 +1821,49 @@ def _render_team_summary(report: TeamSummaryReport) -> None:
     chart_left, chart_right = st.columns(2)
     with chart_left:
         st.markdown("**Results breakdown**")
-        st.bar_chart(pd.DataFrame({"Matches": [report.won, report.drawn, report.lost]}, index=["Wins", "Draws", "Losses"]))
+        st.bar_chart(
+            pd.DataFrame(
+                {"Matches": [report.won, report.drawn, report.lost]},
+                index=["Wins", "Draws", "Losses"],
+            )
+        )
+
     completed = [match for match in report.matches if match.result != "—"]
     with chart_right:
         st.markdown("**Points by match**")
         if completed:
-            points = pd.DataFrame({
-                "Points scored": [match.points_for for match in completed],
-                "Points conceded": [match.points_against for match in completed],
-            }, index=[f"{match.match_date} · {match.opponent}" for match in completed])
+            points = pd.DataFrame(
+                {
+                    "Points scored": [match.points_for for match in completed],
+                    "Points conceded": [match.points_against for match in completed],
+                },
+                index=[f"{match.match_date} · {match.opponent}" for match in completed],
+            )
             st.line_chart(points)
         else:
             st.info("No completed matches to plot.")
 
     st.subheader("Match results")
-    st.dataframe(pd.DataFrame([{
-        "Round": match.round, "Date": match.match_date, "Opponent": match.opponent,
-        "Home/Away": match.location, "Venue": match.venue,
-        "Points scored": match.points_for, "Points conceded": match.points_against,
-        "Score": match.score, "Result": match.result,
-    } for match in report.matches]), hide_index=True, width="stretch")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Round": match.round,
+                    "Date": match.match_date,
+                    "Opponent": match.opponent,
+                    "Home/Away": match.location,
+                    "Venue": match.venue,
+                    "Points scored": match.points_for,
+                    "Points conceded": match.points_against,
+                    "Score": match.score,
+                    "Result": match.result,
+                }
+                for match in report.matches
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
 
 
 def analysis_page(service: RugbyService) -> None:
@@ -1288,31 +1873,46 @@ def analysis_page(service: RugbyService) -> None:
     :return: None.
     """
     st.header("Analysis")
-    competition_summary_tab, head_to_head_tab, team_summary_tab, team_form_tab = st.tabs(
-        ("Competition Summary", "Head-to-Head", "Team Summary", "Team Form")
+    competition_summary_tab, head_to_head_tab, team_summary_tab, team_form_tab = (
+        st.tabs(("Competition Summary", "Head-to-Head", "Team Summary", "Team Form"))
     )
     competitions = service.list_competitions()
 
     with competition_summary_tab:
         names = sorted({str(row["name"]) for row in competitions}, key=str.casefold)
         selected_name = st.selectbox(
-            "Competition", names, index=None, placeholder="Select a competition",
+            "Competition",
+            names,
+            index=None,
+            placeholder="Select a competition",
             key="competition_analysis_competition",
             on_change=_clear_competition_analysis_season,
         )
         seasons = sorted(
-            {str(row["season"]) for row in competitions if row["name"] == selected_name},
+            {
+                str(row["season"])
+                for row in competitions
+                if row["name"] == selected_name
+            },
             reverse=True,
         )
         selected_season = st.selectbox(
-            "Year", seasons, index=0 if len(seasons) == 1 else None,
-            placeholder="Select a year", disabled=selected_name is None,
+            "Year",
+            seasons,
+            index=0 if len(seasons) == 1 else None,
+            placeholder="Select a year",
+            disabled=selected_name is None,
             key="competition_analysis_season",
         )
-        selected_competition = next((
-            row for row in competitions
-            if row["name"] == selected_name and str(row["season"]) == selected_season
-        ), None)
+        selected_competition = next(
+            (
+                row
+                for row in competitions
+                if row["name"] == selected_name
+                and str(row["season"]) == selected_season
+            ),
+            None,
+        )
         if selected_competition:
             try:
                 _render_competition_summary(
@@ -1321,43 +1921,66 @@ def analysis_page(service: RugbyService) -> None:
             except ValidationError as error:
                 st.warning(str(error))
         elif not competitions:
-            st.info("Add a competition and its matches to generate a competition summary.")
+            st.info(
+                "Add a competition and its matches to generate a competition summary."
+            )
         else:
             st.info("Select a competition and year to generate the report.")
 
     with head_to_head_tab:
         names = sorted({str(row["name"]) for row in competitions}, key=str.casefold)
         selected_name = st.selectbox(
-            "Competition", names, index=None, placeholder="Select a competition",
-            key="head_to_head_competition", on_change=_clear_head_to_head_selections,
+            "Competition",
+            names,
+            index=None,
+            placeholder="Select a competition",
+            key="head_to_head_competition",
+            on_change=_clear_head_to_head_selections,
         )
         competition_seasons = sorted(
             [row for row in competitions if row["name"] == selected_name],
-            key=lambda row: str(row["season"]), reverse=True,
+            key=lambda row: str(row["season"]),
+            reverse=True,
         )
         season_options = [str(row["season"]) for row in competition_seasons]
         if len(season_options) > 1:
             season_options.insert(0, "All Seasons")
+
         selected_season = st.selectbox(
-            "Year", season_options, index=0 if len(season_options) == 1 else None,
-            placeholder="Select a year or All Seasons", disabled=selected_name is None,
-            key="head_to_head_season", on_change=_clear_head_to_head_teams,
+            "Year",
+            season_options,
+            index=0 if len(season_options) == 1 else None,
+            placeholder="Select a year or All Seasons",
+            disabled=selected_name is None,
+            key="head_to_head_season",
+            on_change=_clear_head_to_head_teams,
         )
         selected_competitions = (
-            competition_seasons if selected_season == "All Seasons" else
-            [row for row in competition_seasons if str(row["season"]) == selected_season]
+            competition_seasons
+            if selected_season == "All Seasons"
+            else [
+                row
+                for row in competition_seasons
+                if str(row["season"]) == selected_season
+            ]
         )
         selected_ids = [int(row["id"]) for row in selected_competitions]
         matches = [
-            match for competition_id in selected_ids
+            match
+            for competition_id in selected_ids
             for match in service.list_matches(competition_id)
         ]
         participating_ids = {
-            int(team_id) for match in matches
+            int(team_id)
+            for match in matches
             for team_id in (match["home_team_id"], match["away_team_id"])
         }
         teams = sorted(
-            [row for row in service.list_teams() if int(row["id"]) in participating_ids],
+            [
+                row
+                for row in service.list_teams()
+                if int(row["id"]) in participating_ids
+            ],
             key=lambda row: str(row["name"]).casefold(),
         )
         team_options = {int(row["id"]): str(row["name"]) for row in teams}
@@ -1366,68 +1989,127 @@ def analysis_page(service: RugbyService) -> None:
             # Keep the selectors independent so changing either team preserves the
             # other selection and immediately refreshes the report.
             team_a = _select(
-                "Team A", team_options, placeholder="Select Team A",
+                "Team A",
+                team_options,
+                placeholder="Select Team A",
                 key="head_to_head_team_a",
             )
             team_b = _select(
-                "Team B", team_options, placeholder="Select Team B",
+                "Team B",
+                team_options,
+                placeholder="Select Team B",
                 key="head_to_head_team_b",
             )
         else:
-            st.selectbox("Team A", [], index=None, placeholder="Select Team A", disabled=True, key="head_to_head_team_a_disabled")
-            st.selectbox("Team B", [], index=None, placeholder="Select Team B", disabled=True, key="head_to_head_team_b_disabled")
+            st.selectbox(
+                "Team A",
+                [],
+                index=None,
+                placeholder="Select Team A",
+                disabled=True,
+                key="head_to_head_team_a_disabled",
+            )
+            st.selectbox(
+                "Team B",
+                [],
+                index=None,
+                placeholder="Select Team B",
+                disabled=True,
+                key="head_to_head_team_b_disabled",
+            )
             team_a = team_b = None
+
         if team_a is not None and team_a == team_b:
             st.info("Select two different teams to generate the report.")
         elif selected_ids and team_a is not None and team_b is not None:
             try:
-                _render_head_to_head(service.head_to_head(selected_ids, int(team_a), int(team_b)))
+                _render_head_to_head(
+                    service.head_to_head(selected_ids, int(team_a), int(team_b))
+                )
             except ValidationError as error:
                 st.warning(str(error))
         elif not competitions:
-            st.info("Add a competition and its matches to generate a Head-to-Head report.")
+            st.info(
+                "Add a competition and its matches to generate a Head-to-Head report."
+            )
         else:
             st.info("Select a competition, year, and two teams to generate the report.")
 
     with team_summary_tab:
         names = sorted({str(row["name"]) for row in competitions}, key=str.casefold)
         selected_name = st.selectbox(
-            "Competition", names, index=None, placeholder="Select a competition",
-            key="analysis_competition", on_change=_clear_analysis_season,
+            "Competition",
+            names,
+            index=None,
+            placeholder="Select a competition",
+            key="analysis_competition",
+            on_change=_clear_analysis_season,
         )
         seasons = sorted(
-            {str(row["season"]) for row in competitions if row["name"] == selected_name},
+            {
+                str(row["season"])
+                for row in competitions
+                if row["name"] == selected_name
+            },
             reverse=True,
         )
         season_index = 0 if len(seasons) == 1 else None
         selected_season = st.selectbox(
-            "Year", seasons, index=season_index, placeholder="Select a year",
-            disabled=selected_name is None, key="analysis_season",
+            "Year",
+            seasons,
+            index=season_index,
+            placeholder="Select a year",
+            disabled=selected_name is None,
+            key="analysis_season",
             on_change=_clear_analysis_team,
         )
-        selected_competition = next((
-            row for row in competitions
-            if row["name"] == selected_name and str(row["season"]) == selected_season
-        ), None)
-        matches = service.list_matches(int(selected_competition["id"])) if selected_competition else []
+        selected_competition = next(
+            (
+                row
+                for row in competitions
+                if row["name"] == selected_name
+                and str(row["season"]) == selected_season
+            ),
+            None,
+        )
+        matches = (
+            service.list_matches(int(selected_competition["id"]))
+            if selected_competition
+            else []
+        )
         participating_ids = {
-            int(team_id) for match in matches
+            int(team_id)
+            for match in matches
             for team_id in (match["home_team_id"], match["away_team_id"])
         }
         teams = sorted(
-            [row for row in service.list_teams() if int(row["id"]) in participating_ids],
+            [
+                row
+                for row in service.list_teams()
+                if int(row["id"]) in participating_ids
+            ],
             key=lambda row: str(row["name"]).casefold(),
         )
         team_options = {int(row["id"]): str(row["name"]) for row in teams}
-        selected_team = _select(
-            "Team", team_options, placeholder="Select a team", key="analysis_team"
-        ) if selected_competition else st.selectbox(
-            "Team", [], index=None, placeholder="Select a team", disabled=True,
-            key="analysis_team_disabled",
+        selected_team = (
+            _select(
+                "Team", team_options, placeholder="Select a team", key="analysis_team"
+            )
+            if selected_competition
+            else st.selectbox(
+                "Team",
+                [],
+                index=None,
+                placeholder="Select a team",
+                disabled=True,
+                key="analysis_team_disabled",
+            )
         )
         if selected_competition and selected_team is not None:
             # Only a fully resolved selector chain can generate or export a report.
-            report = service.team_summary(int(selected_competition["id"]), int(selected_team))
+            report = service.team_summary(
+                int(selected_competition["id"]), int(selected_team)
+            )
             _render_team_summary(report)
         elif not competitions:
             st.info("Add a competition and its matches to generate a team summary.")
@@ -1437,47 +2119,90 @@ def analysis_page(service: RugbyService) -> None:
     with team_form_tab:
         names = sorted({str(row["name"]) for row in competitions}, key=str.casefold)
         selected_name = st.selectbox(
-            "Competition", names, index=None, placeholder="Select a competition",
-            key="team_form_competition", on_change=_clear_team_form_season,
+            "Competition",
+            names,
+            index=None,
+            placeholder="Select a competition",
+            key="team_form_competition",
+            on_change=_clear_team_form_season,
         )
         seasons = sorted(
-            {str(row["season"]) for row in competitions if row["name"] == selected_name},
+            {
+                str(row["season"])
+                for row in competitions
+                if row["name"] == selected_name
+            },
             reverse=True,
         )
         selected_season = st.selectbox(
-            "Year", seasons, index=0 if len(seasons) == 1 else None,
-            placeholder="Select a year", disabled=selected_name is None,
-            key="team_form_season", on_change=_clear_team_form_team,
+            "Year",
+            seasons,
+            index=0 if len(seasons) == 1 else None,
+            placeholder="Select a year",
+            disabled=selected_name is None,
+            key="team_form_season",
+            on_change=_clear_team_form_team,
         )
-        selected_competition = next((
-            row for row in competitions
-            if row["name"] == selected_name and str(row["season"]) == selected_season
-        ), None)
-        matches = service.list_matches(int(selected_competition["id"])) if selected_competition else []
+        selected_competition = next(
+            (
+                row
+                for row in competitions
+                if row["name"] == selected_name
+                and str(row["season"]) == selected_season
+            ),
+            None,
+        )
+        matches = (
+            service.list_matches(int(selected_competition["id"]))
+            if selected_competition
+            else []
+        )
         participating_ids = {
-            int(team_id) for match in matches
+            int(team_id)
+            for match in matches
             for team_id in (match["home_team_id"], match["away_team_id"])
         }
         teams = sorted(
-            [row for row in service.list_teams() if int(row["id"]) in participating_ids],
+            [
+                row
+                for row in service.list_teams()
+                if int(row["id"]) in participating_ids
+            ],
             key=lambda row: str(row["name"]).casefold(),
         )
-        selected_team = _select(
-            "Team", {int(row["id"]): str(row["name"]) for row in teams},
-            placeholder="Select a team", key="team_form_team",
-        ) if selected_competition else st.selectbox(
-            "Team", [], index=None, placeholder="Select a team", disabled=True,
-            key="team_form_team_disabled",
+        selected_team = (
+            _select(
+                "Team",
+                {int(row["id"]): str(row["name"]) for row in teams},
+                placeholder="Select a team",
+                key="team_form_team",
+            )
+            if selected_competition
+            else st.selectbox(
+                "Team",
+                [],
+                index=None,
+                placeholder="Select a team",
+                disabled=True,
+                key="team_form_team_disabled",
+            )
         )
         window = st.number_input(
-            "Recent matches", min_value=1, max_value=20, value=5, step=1,
-            key="team_form_window", help="Only completed matches are counted.",
+            "Recent matches",
+            min_value=1,
+            max_value=20,
+            value=5,
+            step=1,
+            key="team_form_window",
+            help="Only completed matches are counted.",
         )
         if selected_competition and selected_team is not None:
             try:
-                _render_team_form(service.team_form(
-                    int(selected_competition["id"]), int(selected_team), int(window)
-                ))
+                _render_team_form(
+                    service.team_form(
+                        int(selected_competition["id"]), int(selected_team), int(window)
+                    )
+                )
             except ValidationError as error:
                 st.warning(str(error))
         elif not competitions:
@@ -1497,6 +2222,7 @@ def league_table_page(service: RugbyService) -> None:
     if not competitions:
         st.info("Add a competition to calculate a league table.")
         return
+
     competition_id = _select(
         "Competition",
         _options(competitions, lambda row: f"{row['name']} — {row['season']}"),
@@ -1505,6 +2231,7 @@ def league_table_page(service: RugbyService) -> None:
     if competition_id is None:
         st.info("Select a competition to calculate its league table.")
         return
+
     selected_competition = next(
         row for row in competitions if int(row["id"]) == int(competition_id)
     )
@@ -1515,12 +2242,16 @@ def league_table_page(service: RugbyService) -> None:
             ("Both hemispheres", "Northern", "Southern"),
             key="league_hemisphere_filter",
         )
-        hemisphere = None if hemisphere_filter == "Both hemispheres" else hemisphere_filter
+        hemisphere = (
+            None if hemisphere_filter == "Both hemispheres" else hemisphere_filter
+        )
+
     try:
         result = service.league_table(int(competition_id), hemisphere)
     except ValidationError as error:
         st.warning(str(error))
         return
+
     competition = result["competition"]
     st.subheader(f"{competition['name']} — {competition['season']}")
     st.caption(result["ruleset"].label)
@@ -1528,18 +2259,19 @@ def league_table_page(service: RugbyService) -> None:
         st.dataframe(result["table"], width="stretch", hide_index=True)
     else:
         st.info("No teams appear in this competition's fixtures yet.")
+
     if result["complete"] and result["qualifiers"]:
         st.subheader("Play-off qualification")
         st.markdown(f"**Semi-finalists:** {', '.join(result['qualifiers'])}")
         for index, (home, away) in enumerate(result["semi_finals"], start=1):
             st.markdown(f"**Semi-final {index}:** {home} vs {away}")
-    awarded = {
-        award: teams for award, teams in result["awards"].items() if teams
-    }
+
+    awarded = {award: teams for award, teams in result["awards"].items() if teams}
     if result["complete"] and awarded:
         st.subheader("Competition awards")
         for award, teams in awarded.items():
             st.markdown(f"**{award}:** {', '.join(teams)}")
+
     filename_name = "_".join(str(competition["name"]).lower().split())
     filename_season = str(competition["season"]).replace("/", "-")
     st.download_button(
@@ -1562,7 +2294,9 @@ def _show_import_report(report: ImportReport) -> None:
     skipped.metric("Duplicates skipped", report.skipped)
     invalid.metric("Invalid rows", report.invalid)
     if report.issues:
-        st.error("Some rows were not imported. Correct the errors below and import the file again.")
+        st.error(
+            "Some rows were not imported. Correct the errors below and import the file again."
+        )
         st.dataframe(report.error_rows(), width="stretch", hide_index=True)
     elif report.total_rows == 0:
         st.warning("The CSV did not contain any data rows.")
@@ -1590,6 +2324,7 @@ def import_page(connection: Any) -> None:
     if entity_type is None:
         st.info("Select an import type to download a template or import a CSV file.")
         return
+
     importer = CsvImportService(connection)
     st.download_button(
         "Download CSV template",
@@ -1617,6 +2352,7 @@ def import_page(connection: Any) -> None:
             "already exist. Round may be a number or text such as Quarter-Final, Semi-Final, "
             "or Final. Referee, round, kick-off, and all result fields may be blank."
         )
+
     uploaded = st.file_uploader("CSV file", type=("csv",), key=f"csv_{entity_type}")
     if st.button(
         "Import CSV", type="primary", disabled=_is_read_only() or uploaded is None
@@ -1627,7 +2363,9 @@ def import_page(connection: Any) -> None:
         _show_import_report(report)
 
 
-def _export_validation_error(entity_type: str | None, file_stem: str | None) -> str | None:
+def _export_validation_error(
+    entity_type: str | None, file_stem: str | None
+) -> str | None:
     """Validate the fields required to download a CSV export.
 
     :param entity_type: Selected export record type, when supplied.
@@ -1638,8 +2376,10 @@ def _export_validation_error(entity_type: str | None, file_stem: str | None) -> 
     missing: list[str] = []
     if entity_type is None:
         missing.append("an export type")
+
     if not str(file_stem or "").strip():
         missing.append("a file stem")
+
     return f"Specify {' and '.join(missing)} before downloading." if missing else None
 
 
@@ -1681,9 +2421,12 @@ def export_page(connection: Any) -> None:
         ["All", *[int(row["id"]) for row in competitions]],
         index=0,
         format_func=lambda value: (
-            "All" if value == "All" else next(
+            "All"
+            if value == "All"
+            else next(
                 f"{row['name']} — {row['season']}"
-                for row in competitions if int(row["id"]) == value
+                for row in competitions
+                if int(row["id"]) == value
             )
         ),
         key="csv_export_competition",
@@ -1698,7 +2441,9 @@ def export_page(connection: Any) -> None:
     else:
         # Only render the browser download control after both required values pass.
         assert entity_type is not None
-        competition_id = None if competition_filter == "All" else int(competition_filter)
+        competition_id = (
+            None if competition_filter == "All" else int(competition_filter)
+        )
         data = CsvExportService(connection).export_csv(entity_type, competition_id)
         st.download_button(
             "Download",
@@ -1720,6 +2465,7 @@ def main() -> None:
     st.title(f"🏉 {title}")
     if _is_read_only():
         st.info(READ_ONLY_MESSAGE)
+
     st.markdown(
         """
         <style>
@@ -1747,9 +2493,17 @@ def main() -> None:
     page = st.radio(
         "Navigate",
         (
-            "Analysis", "League Table", "Matches", "Competitions", "Teams", "Venues", "Referees",
-            "Countries", "Rulesets",
-            "CSV Import", "CSV Export",
+            "Analysis",
+            "League Table",
+            "Matches",
+            "Competitions",
+            "Teams",
+            "Venues",
+            "Referees",
+            "Countries",
+            "Rulesets",
+            "CSV Import",
+            "CSV Export",
         ),
         horizontal=True,
         label_visibility="collapsed",

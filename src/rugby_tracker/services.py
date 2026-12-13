@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import sqlite3
 import json
+import sqlite3
 from datetime import date, time
 from typing import Any
 
-from rugby_tracker.repositories import Repository, RugbyRepository
 from rugby_tracker.analysis import (
     CompetitionSummaryReport,
     HeadToHeadReport,
@@ -18,6 +17,7 @@ from rugby_tracker.analysis import (
     build_team_form,
     build_team_summary,
 )
+from rugby_tracker.repositories import Repository, RugbyRepository
 from rugby_tracker.standings import (
     RULESETS,
     SUPPORTED_TIE_BREAKERS,
@@ -25,7 +25,6 @@ from rugby_tracker.standings import (
     reload_rulesets,
     table_to_csv,
 )
-
 
 GENDERS = ("Men", "Women")
 HEMISPHERES = ("Southern", "Northern")
@@ -46,6 +45,7 @@ def required_text(value: Any, label: str) -> str:
     cleaned = str(value).strip() if value is not None else ""
     if not cleaned:
         raise ValidationError(f"{label} is required.")
+
     return cleaned
 
 
@@ -68,6 +68,7 @@ def valid_gender(value: Any) -> str:
     """
     if value not in GENDERS:
         raise ValidationError("Category must be Men or Women.")
+
     return str(value)
 
 
@@ -81,9 +82,11 @@ def valid_hemisphere(value: Any) -> str | None:
     candidate = optional_text(value)
     if candidate is None:
         return None
+
     for hemisphere in HEMISPHERES:
         if candidate.casefold() == hemisphere.casefold():
             return hemisphere
+
     raise ValidationError("Hemisphere must be Southern, Northern, or blank.")
 
 
@@ -97,12 +100,17 @@ def non_negative(value: Any, label: str) -> int:
     """
     if isinstance(value, bool):
         raise ValidationError(f"{label} must be a whole number of zero or more.")
+
     try:
         number = int(value)
     except (TypeError, ValueError) as error:
-        raise ValidationError(f"{label} must be a whole number of zero or more.") from error
+        raise ValidationError(
+            f"{label} must be a whole number of zero or more."
+        ) from error
+
     if number < 0 or (isinstance(value, float) and not value.is_integer()):
         raise ValidationError(f"{label} must be a whole number of zero or more.")
+
     return number
 
 
@@ -116,9 +124,11 @@ def valid_ruleset(value: Any) -> str | None:
     candidate = optional_text(value)
     if candidate is None:
         return None
+
     for identifier, ruleset in RULESETS.items():
         if candidate.casefold() in {identifier.casefold(), ruleset.label.casefold()}:
             return identifier
+
     raise ValidationError("Select a valid league-table ruleset.")
 
 
@@ -160,10 +170,15 @@ class RugbyService:
         :return: The saved stable ruleset identifier.
         :raises ValidationError: If configuration is invalid or unsupported.
         """
-        requested_identifier = required_text(values.get("identifier"), "Ruleset identifier")
+        requested_identifier = required_text(
+            values.get("identifier"), "Ruleset identifier"
+        )
         identifier = entity_id or requested_identifier
         if entity_id and requested_identifier != entity_id:
-            raise ValidationError("A ruleset identifier cannot be changed; create a new version.")
+            raise ValidationError(
+                "A ruleset identifier cannot be changed; create a new version."
+            )
+
         duplicate = self.repo.connection.execute(
             "SELECT 1 FROM competition_rulesets WHERE identifier = ? COLLATE NOCASE "
             "AND identifier <> ?",
@@ -172,33 +187,45 @@ class RugbyService:
         if duplicate:
             raise ValidationError("A ruleset with this identifier already exists.")
 
-        tie_breakers = self._ruleset_list(values.get("tie_breakers"), "Tie breakers", True)
+        tie_breakers = self._ruleset_list(
+            values.get("tie_breakers"), "Tie breakers", True
+        )
         unsupported = set(tie_breakers) - SUPPORTED_TIE_BREAKERS
         if unsupported:
             raise ValidationError(
                 "Unsupported tie breakers: " + ", ".join(sorted(unsupported)) + "."
             )
+
         special_handler = optional_text(values.get("special_handler"))
         if special_handler:
-            raise ValidationError("Special handlers must be implemented in Python first.")
+            raise ValidationError(
+                "Special handlers must be implemented in Python first."
+            )
+
         data = {
             "identifier": identifier,
             "label": required_text(values.get("label"), "Ruleset label"),
-            "team_count": self._optional_non_negative(values.get("team_count"), "Team count"),
+            "team_count": self._optional_non_negative(
+                values.get("team_count"), "Team count"
+            ),
             "matches_per_team": self._optional_non_negative(
                 values.get("matches_per_team"), "Matches per team"
             ),
             "single_round_robin": int(bool(values.get("single_round_robin"))),
             "home_and_away": int(bool(values.get("home_and_away"))),
             "knockout_stage": int(bool(values.get("knockout_stage"))),
-            "playoff_teams": non_negative(values.get("playoff_teams", 0), "Play-off teams"),
+            "playoff_teams": non_negative(
+                values.get("playoff_teams", 0), "Play-off teams"
+            ),
             "win_points": non_negative(values.get("win_points"), "Win points"),
             "draw_points": non_negative(values.get("draw_points"), "Draw points"),
             "loss_points": non_negative(values.get("loss_points"), "Loss points"),
             "try_bonus_threshold": non_negative(
                 values.get("try_bonus_threshold"), "Try bonus threshold"
             ),
-            "try_bonus_points": non_negative(values.get("try_bonus_points"), "Try bonus points"),
+            "try_bonus_points": non_negative(
+                values.get("try_bonus_points"), "Try bonus points"
+            ),
             "losing_bonus_margin": non_negative(
                 values.get("losing_bonus_margin"), "Losing bonus margin"
             ),
@@ -219,14 +246,18 @@ class RugbyService:
             "triple_crown": int(bool(values.get("triple_crown"))),
             "wooden_spoon": int(bool(values.get("wooden_spoon"))),
             "triple_crown_teams": json.dumps(
-                self._ruleset_list(values.get("triple_crown_teams"), "Triple Crown teams"),
+                self._ruleset_list(
+                    values.get("triple_crown_teams"), "Triple Crown teams"
+                ),
                 separators=(",", ":"),
             ),
             "special_handler": None,
         }
         columns = tuple(data)
         if entity_id:
-            assignments = ", ".join(f"{column} = ?" for column in columns if column != "identifier")
+            assignments = ", ".join(
+                f"{column} = ?" for column in columns if column != "identifier"
+            )
             parameters = [data[column] for column in columns if column != "identifier"]
             cursor = self.repo.connection.execute(
                 f"UPDATE competition_rulesets SET {assignments} WHERE identifier = ?",
@@ -240,6 +271,7 @@ class RugbyService:
                 f"INSERT INTO competition_rulesets ({', '.join(columns)}) VALUES ({placeholders})",
                 tuple(data[column] for column in columns),
             )
+
         self.list_rulesets()
         return identifier
 
@@ -257,11 +289,13 @@ class RugbyService:
             raise ValidationError(
                 "This ruleset is in use and cannot be deleted. Update its competitions first."
             )
+
         cursor = self.repo.connection.execute(
             "DELETE FROM competition_rulesets WHERE identifier = ?", (identifier,)
         )
         if cursor.rowcount == 0:
             raise LookupError(f"No ruleset exists with identifier {identifier}.")
+
         self.list_rulesets()
 
     @staticmethod
@@ -285,16 +319,24 @@ class RugbyService:
         :raises ValidationError: If the value is malformed.
         """
         try:
-            parsed = json.loads(value or "[]") if isinstance(value, str) else list(value or [])
+            parsed = (
+                json.loads(value or "[]")
+                if isinstance(value, str)
+                else list(value or [])
+            )
         except (json.JSONDecodeError, TypeError) as error:
             raise ValidationError(f"{label} must be a valid JSON array.") from error
+
         if not isinstance(parsed, list):
             raise ValidationError(f"{label} must be a valid JSON array.")
+
         if any(not isinstance(item, str) or not item.strip() for item in parsed):
             raise ValidationError(f"{label} must contain only non-empty text values.")
+
         result = [item.strip() for item in parsed]
         if required and not result:
             raise ValidationError(f"{label} must contain at least one value.")
+
         return result
 
     def list_countries(self) -> list[dict[str, Any]]:
@@ -322,6 +364,7 @@ class RugbyService:
         ).fetchone()
         if duplicate:
             raise ValidationError("A country with this name already exists.")
+
         return self._save(
             self.repo.countries,
             entity_id,
@@ -346,8 +389,11 @@ class RugbyService:
             "name": required_text(values.get("name"), "Venue name"),
             "town_city": optional_text(values.get("town_city")),
             "country_id": (
-                self._foreign_key(self.repo.countries, values.get("country_id"), "Country")
-                if values.get("country_id") not in (None, "") else None
+                self._foreign_key(
+                    self.repo.countries, values.get("country_id"), "Country"
+                )
+                if values.get("country_id") not in (None, "")
+                else None
             ),
         }
         return self._save(self.repo.venues, entity_id, data)
@@ -372,7 +418,9 @@ class RugbyService:
         country_id = self._foreign_key(
             self.repo.countries, values.get("country_id"), "Country"
         )
-        venue_id = self._foreign_key(self.repo.venues, values.get("home_venue_id"), "Home venue")
+        venue_id = self._foreign_key(
+            self.repo.venues, values.get("home_venue_id"), "Home venue"
+        )
         # Team identity is deliberately independent of gender and home venue.
         duplicate = self.repo.connection.execute(
             """
@@ -384,6 +432,7 @@ class RugbyService:
         ).fetchone()
         if duplicate:
             raise ValidationError("A team with this name and country already exists.")
+
         data = {
             "name": name,
             "country_id": country_id,
@@ -459,17 +508,23 @@ class RugbyService:
         venue_value = values.get("venue_id")
         venue_id = (
             self._foreign_key(self.repo.venues, venue_value, "Venue")
-            if venue_value not in (None, "") else None
+            if venue_value not in (None, "")
+            else None
         )
-        home_team_id = self._foreign_key(self.repo.teams, values.get("home_team_id"), "Home team")
-        away_team_id = self._foreign_key(self.repo.teams, values.get("away_team_id"), "Away team")
+        home_team_id = self._foreign_key(
+            self.repo.teams, values.get("home_team_id"), "Home team"
+        )
+        away_team_id = self._foreign_key(
+            self.repo.teams, values.get("away_team_id"), "Away team"
+        )
         if home_team_id == away_team_id:
             raise ValidationError("Home team and away team must be different.")
 
         referee_value = values.get("referee_id")
         referee_id = (
             self._foreign_key(self.repo.referees, referee_value, "Referee")
-            if referee_value not in (None, "") else None
+            if referee_value not in (None, "")
+            else None
         )
         match_date = self._date_value(values.get("match_date"))
         kickoff_time = self._time_value(values.get("kickoff_time"))
@@ -477,10 +532,21 @@ class RugbyService:
         raw_scores = [values.get(field) for field in score_fields]
         has_value = [value not in (None, "") for value in raw_scores]
         if any(has_value) and not all(has_value):
-            raise ValidationError("Enter all try and score values, or leave all four blank for a fixture.")
+            raise ValidationError(
+                "Enter all try and score values, or leave all four blank for a fixture."
+            )
+
         scores = (
-            [non_negative(value, label) for value, label in zip(raw_scores, ("Home tries", "Away tries", "Home score", "Away score"), strict=True)]
-            if all(has_value) else [None, None, None, None]
+            [
+                non_negative(value, label)
+                for value, label in zip(
+                    raw_scores,
+                    ("Home tries", "Away tries", "Home score", "Away score"),
+                    strict=True,
+                )
+            ]
+            if all(has_value)
+            else [None, None, None, None]
         )
         data = {
             "competition_id": competition_id,
@@ -515,6 +581,7 @@ class RugbyService:
             repository = repositories[entity]
         except KeyError as error:
             raise ValueError(f"Unknown entity: {entity}") from error
+
         try:
             repository.delete(entity_id)
         except sqlite3.IntegrityError as error:
@@ -536,24 +603,31 @@ class RugbyService:
         competition = self.repo.competitions.get(competition_id)
         if competition is None:
             raise ValidationError("Select a valid competition.")
+
         ruleset = competition.get("ruleset")
         if not ruleset:
-            raise ValidationError("Select a league-table ruleset for this competition first.")
+            raise ValidationError(
+                "Select a league-table ruleset for this competition first."
+            )
+
         selected_hemisphere = valid_hemisphere(hemisphere)
         if selected_hemisphere and not competition.get("hemisphere_aware"):
             raise ValidationError("This competition is not hemisphere aware.")
+
         try:
             calculation = calculate_competition(
                 self.repo.list_matches(competition_id), str(ruleset)
             )
         except ValueError as error:
             raise ValidationError(str(error)) from error
+
         if selected_hemisphere:
             countries = {
                 row["name"]: row["hemisphere"] for row in self.list_countries()
             }
             filtered = [
-                row for row in calculation["table"]
+                row
+                for row in calculation["table"]
                 if countries.get(row["Country"]) == selected_hemisphere
             ]
             previous_position: int | None = None
@@ -562,9 +636,12 @@ class RugbyService:
                 original_position = int(row["Pos"])
                 if original_position != previous_position:
                     position = index
+
                 row["Pos"] = position
                 previous_position = original_position
+
             calculation["table"] = filtered
+
         return {
             "competition": competition,
             "ruleset": rulesets[str(ruleset)],
@@ -592,12 +669,21 @@ class RugbyService:
         """
         # Resolve selections through existing repositories before calculating.
         competition = self.repo.competitions.get(competition_id)
-        team = next((row for row in self.repo.list_teams() if int(row["id"]) == team_id), None)
+        team = next(
+            (row for row in self.repo.list_teams() if int(row["id"]) == team_id), None
+        )
         if competition is None or team is None:
             raise ValidationError("Select a valid competition and team.")
+
         matches = self.repo.list_matches(competition_id)
-        if not any(team_id in (int(row["home_team_id"]), int(row["away_team_id"])) for row in matches):
-            raise ValidationError("Select a team participating in this competition and season.")
+        if not any(
+            team_id in (int(row["home_team_id"]), int(row["away_team_id"]))
+            for row in matches
+        ):
+            raise ValidationError(
+                "Select a team participating in this competition and season."
+            )
+
         return build_team_summary(competition, team, matches)
 
     def team_form(
@@ -611,12 +697,21 @@ class RugbyService:
         :return: Structured Team Form report.
         """
         competition = self.repo.competitions.get(competition_id)
-        team = next((row for row in self.repo.list_teams() if int(row["id"]) == team_id), None)
+        team = next(
+            (row for row in self.repo.list_teams() if int(row["id"]) == team_id), None
+        )
         if competition is None or team is None:
             raise ValidationError("Select a valid competition and team.")
+
         matches = self.repo.list_matches(competition_id)
-        if not any(team_id in (int(row["home_team_id"]), int(row["away_team_id"])) for row in matches):
-            raise ValidationError("Select a team participating in this competition and season.")
+        if not any(
+            team_id in (int(row["home_team_id"]), int(row["away_team_id"]))
+            for row in matches
+        ):
+            raise ValidationError(
+                "Select a team participating in this competition and season."
+            )
+
         try:
             return build_team_form(competition, team, matches, window)
         except ValueError as error:
@@ -632,9 +727,13 @@ class RugbyService:
         competition = self.repo.competitions.get(competition_id)
         if competition is None:
             raise ValidationError("Select a valid competition.")
+
         matches = self.repo.list_matches(competition_id)
         if not matches:
-            raise ValidationError("Add matches for this competition before generating a summary.")
+            raise ValidationError(
+                "Add matches for this competition before generating a summary."
+            )
+
         try:
             return build_competition_summary(competition, matches)
         except ValueError as error:
@@ -652,26 +751,38 @@ class RugbyService:
         :raises ValidationError: If selections are invalid or have no completed meetings.
         """
         competitions = [
-            competition for competition_id in competition_ids
-            if (competition := self.repo.competitions.get(int(competition_id))) is not None
+            competition
+            for competition_id in competition_ids
+            if (competition := self.repo.competitions.get(int(competition_id)))
+            is not None
         ]
         if not competitions or len(competitions) != len(set(competition_ids)):
             raise ValidationError("Select a valid competition and season.")
+
         if len({str(row["name"]).casefold() for row in competitions}) != 1:
-            raise ValidationError("Selected seasons must belong to the same competition.")
+            raise ValidationError(
+                "Selected seasons must belong to the same competition."
+            )
+
         teams = {int(row["id"]): row for row in self.repo.list_teams()}
         if team_a_id not in teams or team_b_id not in teams:
             raise ValidationError("Select two valid teams.")
+
         matches = [
-            match for competition_id in competition_ids
+            match
+            for competition_id in competition_ids
             for match in self.repo.list_matches(int(competition_id))
         ]
         participating = {
-            int(team_id) for match in matches
+            int(team_id)
+            for match in matches
             for team_id in (match["home_team_id"], match["away_team_id"])
         }
         if team_a_id not in participating or team_b_id not in participating:
-            raise ValidationError("Select teams participating in this competition and season.")
+            raise ValidationError(
+                "Select teams participating in this competition and season."
+            )
+
         try:
             return build_head_to_head(
                 competitions, teams[team_a_id], teams[team_b_id], matches
@@ -680,7 +791,9 @@ class RugbyService:
             raise ValidationError(str(error)) from error
 
     @staticmethod
-    def _save(repository: Repository, entity_id: int | None, data: dict[str, Any]) -> int:
+    def _save(
+        repository: Repository, entity_id: int | None, data: dict[str, Any]
+    ) -> int:
         """Persist validated entity data through a repository.
 
         :param repository: Entity repository used for persistence.
@@ -692,10 +805,13 @@ class RugbyService:
         try:
             if entity_id is None:
                 return repository.insert(data)
+
             repository.update(entity_id, data)
             return entity_id
         except sqlite3.IntegrityError as error:
-            raise ValidationError("The record could not be saved because it contains invalid or referenced data.") from error
+            raise ValidationError(
+                "The record could not be saved because it contains invalid or referenced data."
+            ) from error
 
     @staticmethod
     def _foreign_key(repository: Repository, value: Any, label: str) -> int:
@@ -711,8 +827,10 @@ class RugbyService:
             entity_id = int(value)
         except (TypeError, ValueError) as error:
             raise ValidationError(f"{label} is required.") from error
+
         if repository.get(entity_id) is None:
             raise ValidationError(f"Select a valid {label.lower()}.")
+
         return entity_id
 
     @staticmethod
@@ -725,6 +843,7 @@ class RugbyService:
         """
         if isinstance(value, date):
             return value.isoformat()
+
         try:
             return date.fromisoformat(required_text(value, "Match date")).isoformat()
         except ValueError as error:
@@ -740,8 +859,10 @@ class RugbyService:
         """
         if value in (None, ""):
             return None
+
         if isinstance(value, time):
             return value.strftime("%H:%M")
+
         try:
             return time.fromisoformat(str(value)).strftime("%H:%M")
         except ValueError as error:

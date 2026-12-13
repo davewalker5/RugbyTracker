@@ -8,11 +8,16 @@ from rugby_tracker.services import ValidationError
 def test_crud_for_reference_entities(service, core_records):
     venue = service.list_venues()[0]
     assert venue == {
-        "id": core_records["venue"], "name": "The Rec", "town_city": "Bath",
-        "country_id": core_records["england"], "country": "England",
+        "id": core_records["venue"],
+        "name": "The Rec",
+        "town_city": "Bath",
+        "country_id": core_records["england"],
+        "country": "England",
     }
     service.save_venue(
-        core_records["venue"], name="Recreation Ground", town_city="Bath",
+        core_records["venue"],
+        name="Recreation Ground",
+        town_city="Bath",
         country_id=core_records["england"],
     )
     assert service.repo.venues.get(core_records["venue"])["name"] == "Recreation Ground"
@@ -26,7 +31,12 @@ def test_crud_for_reference_entities(service, core_records):
     [
         (lambda service: service.save_venue(name="   "), "Venue name is required."),
         (lambda service: service.save_referee(name=None), "Referee name is required."),
-        (lambda service: service.save_competition(name="League", season="", gender="Men"), "Season is required."),
+        (
+            lambda service: service.save_competition(
+                name="League", season="", gender="Men"
+            ),
+            "Season is required.",
+        ),
         (
             lambda service: service.save_team(
                 name="Club", country_id=1, gender="Mixed", home_venue_id=1
@@ -48,20 +58,37 @@ def test_mandatory_fields_have_clear_errors(service, action, message):
 
 def test_match_can_be_a_fixture_then_updated_to_a_result(service, core_records):
     match_id = service.save_match(
-        competition_id=core_records["competition"], round="Round 1", venue_id=core_records["venue"],
-        referee_id=None, match_date="2025-09-20", kickoff_time="15:05",
-        home_team_id=core_records["home"], away_team_id=core_records["away"],
-        home_tries="", away_tries="", home_score="", away_score="",
+        competition_id=core_records["competition"],
+        round="Round 1",
+        venue_id=core_records["venue"],
+        referee_id=None,
+        match_date="2025-09-20",
+        kickoff_time="15:05",
+        home_team_id=core_records["home"],
+        away_team_id=core_records["away"],
+        home_tries="",
+        away_tries="",
+        home_score="",
+        away_score="",
     )
     fixture = service.list_matches()[0]
     assert fixture["id"] == match_id
     assert fixture["home_score"] is None
 
     service.save_match(
-        entity_id=match_id, competition_id=core_records["competition"], round="Round 1",
-        venue_id=core_records["venue"], referee_id=core_records["referee"],
-        match_date="2025-09-20", kickoff_time="15:05", home_team_id=core_records["home"],
-        away_team_id=core_records["away"], home_tries=4, away_tries=2, home_score=31, away_score=17,
+        entity_id=match_id,
+        competition_id=core_records["competition"],
+        round="Round 1",
+        venue_id=core_records["venue"],
+        referee_id=core_records["referee"],
+        match_date="2025-09-20",
+        kickoff_time="15:05",
+        home_team_id=core_records["home"],
+        away_team_id=core_records["away"],
+        home_tries=4,
+        away_tries=2,
+        home_score=31,
+        away_score=17,
     )
     result = service.list_matches(core_records["competition"])[0]
     assert result["home_score"] == 31
@@ -76,26 +103,36 @@ def test_team_identity_is_name_plus_country(service, core_records):
     :return: None.
     """
     service.save_team(
-        name="United", country_id=core_records["england"], gender="Women",
+        name="United",
+        country_id=core_records["england"],
+        gender="Women",
         home_venue_id=core_records["venue"],
     )
     scotland = service.save_country(name="Scotland")
     service.save_team(
-        name="United", country_id=scotland, gender="Men",
+        name="United",
+        country_id=scotland,
+        gender="Men",
         home_venue_id=core_records["venue"],
     )
 
     with pytest.raises(ValidationError, match="name and country already exists"):
         service.save_team(
-            name="united", country_id=core_records["england"], gender="Men",
+            name="united",
+            country_id=core_records["england"],
+            gender="Men",
             home_venue_id=core_records["venue"],
         )
 
 
-def test_match_validation_reports_incomplete_scores_and_same_team(service, core_records):
+def test_match_validation_reports_incomplete_scores_and_same_team(
+    service, core_records
+):
     base = {
-        "competition_id": core_records["competition"], "venue_id": core_records["venue"],
-        "match_date": "2025-09-20", "home_team_id": core_records["home"],
+        "competition_id": core_records["competition"],
+        "venue_id": core_records["venue"],
+        "match_date": "2025-09-20",
+        "home_team_id": core_records["home"],
         "away_team_id": core_records["away"],
     }
     with pytest.raises(ValidationError, match="all try and score values"):
@@ -103,7 +140,9 @@ def test_match_validation_reports_incomplete_scores_and_same_team(service, core_
     with pytest.raises(ValidationError, match="must be different"):
         service.save_match(**{**base, "away_team_id": core_records["home"]})
     with pytest.raises(ValidationError, match="zero or more"):
-        service.save_match(**base, home_tries=-1, away_tries=0, home_score=0, away_score=0)
+        service.save_match(
+            **base, home_tries=-1, away_tries=0, home_score=0, away_score=0
+        )
 
 
 def test_referenced_record_cannot_be_deleted(service, core_records):
@@ -172,7 +211,9 @@ def test_ruleset_maintenance_creates_updates_and_protects_references(service):
     assert identifier not in service.list_rulesets()
 
 
-def test_ruleset_maintenance_rejects_identifier_changes_and_unknown_tiebreakers(service):
+def test_ruleset_maintenance_rejects_identifier_changes_and_unknown_tiebreakers(
+    service,
+):
     """Reject changes that would break identity or require new code.
 
     :param service: Rugby service backed by the test database.
@@ -181,16 +222,30 @@ def test_ruleset_maintenance_rejects_identifier_changes_and_unknown_tiebreakers(
     existing = service.list_ruleset_records()[0]
     with pytest.raises(ValidationError, match="identifier cannot be changed"):
         service.save_ruleset(
-            entity_id=existing["identifier"], identifier="renamed", label="Renamed",
-            tie_breakers='["competition_points"]', win_points=4, draw_points=2,
-            loss_points=0, try_bonus_threshold=4, try_bonus_points=1,
-            losing_bonus_margin=7, losing_bonus_points=1,
+            entity_id=existing["identifier"],
+            identifier="renamed",
+            label="Renamed",
+            tie_breakers='["competition_points"]',
+            win_points=4,
+            draw_points=2,
+            loss_points=0,
+            try_bonus_threshold=4,
+            try_bonus_points=1,
+            losing_bonus_margin=7,
+            losing_bonus_points=1,
         )
     with pytest.raises(ValidationError, match="Unsupported tie breakers"):
         service.save_ruleset(
-            identifier="bad", label="Bad", tie_breakers='["coin_toss"]',
-            win_points=4, draw_points=2, loss_points=0, try_bonus_threshold=4,
-            try_bonus_points=1, losing_bonus_margin=7, losing_bonus_points=1,
+            identifier="bad",
+            label="Bad",
+            tie_breakers='["coin_toss"]',
+            win_points=4,
+            draw_points=2,
+            loss_points=0,
+            try_bonus_threshold=4,
+            try_bonus_points=1,
+            losing_bonus_margin=7,
+            losing_bonus_points=1,
         )
 
 
@@ -225,7 +280,9 @@ def test_country_hemisphere_is_optional_and_validated(service):
 
 
 @pytest.mark.parametrize("round_name", ("1", "Quarter-Final", "Semi-Final", "Final"))
-def test_match_round_supports_numbers_and_knockout_names(service, core_records, round_name):
+def test_match_round_supports_numbers_and_knockout_names(
+    service, core_records, round_name
+):
     service.save_match(
         competition_id=core_records["competition"],
         round=round_name,

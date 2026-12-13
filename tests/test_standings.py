@@ -48,15 +48,63 @@ def test_table_calculates_every_required_column_and_order():
     table = calculate_table(matches, "prem_2025_26")
 
     assert table == [
-        {"Pos": 1, "Team": "Charlie", "Country": "", "P": 2, "W": 1, "D": 1, "L": 0,
-         "PF": 60, "PA": 30, "PD": 30, "TF": 9, "TA": 6,
-         "TBP": 2, "LBP": 0, "GSBP": 0, "BP": 2, "Pts": 8},
-        {"Pos": 2, "Team": "Alpha", "Country": "", "P": 2, "W": 1, "D": 0, "L": 1,
-         "PF": 40, "PA": 65, "PD": -25, "TF": 6, "TA": 8,
-         "TBP": 1, "LBP": 0, "GSBP": 0, "BP": 1, "Pts": 5},
-        {"Pos": 3, "Team": "Bravo", "Country": "", "P": 2, "W": 0, "D": 1, "L": 1,
-         "PF": 45, "PA": 50, "PD": -5, "TF": 7, "TA": 8,
-         "TBP": 1, "LBP": 1, "GSBP": 0, "BP": 2, "Pts": 4},
+        {
+            "Pos": 1,
+            "Team": "Charlie",
+            "Country": "",
+            "P": 2,
+            "W": 1,
+            "D": 1,
+            "L": 0,
+            "PF": 60,
+            "PA": 30,
+            "PD": 30,
+            "TF": 9,
+            "TA": 6,
+            "TBP": 2,
+            "LBP": 0,
+            "GSBP": 0,
+            "BP": 2,
+            "Pts": 8,
+        },
+        {
+            "Pos": 2,
+            "Team": "Alpha",
+            "Country": "",
+            "P": 2,
+            "W": 1,
+            "D": 0,
+            "L": 1,
+            "PF": 40,
+            "PA": 65,
+            "PD": -25,
+            "TF": 6,
+            "TA": 8,
+            "TBP": 1,
+            "LBP": 0,
+            "GSBP": 0,
+            "BP": 1,
+            "Pts": 5,
+        },
+        {
+            "Pos": 3,
+            "Team": "Bravo",
+            "Country": "",
+            "P": 2,
+            "W": 0,
+            "D": 1,
+            "L": 1,
+            "PF": 45,
+            "PA": 50,
+            "PD": -5,
+            "TF": 7,
+            "TA": 8,
+            "TBP": 1,
+            "LBP": 1,
+            "GSBP": 0,
+            "BP": 2,
+            "Pts": 4,
+        },
     ]
 
 
@@ -84,7 +132,9 @@ def test_future_fixture_includes_teams_without_affecting_values():
     assert all(row["P"] == 0 and row["Pts"] == 0 for row in table)
 
 
-@pytest.mark.parametrize("round_name", ("Quarter-Final", "Semi-Final", "Final", "semi-final"))
+@pytest.mark.parametrize(
+    "round_name", ("Quarter-Final", "Semi-Final", "Final", "semi-final")
+)
 @pytest.mark.parametrize("ruleset", ("prem_2025_26", "pwr_2025_26"))
 def test_knockout_rounds_are_excluded_from_league_tables(round_name, ruleset):
     regular = match(1, "Alpha", 2, "Bravo", 20, 10, 3, 1, "Round 18")
@@ -122,9 +172,9 @@ def test_prem_uses_points_for_then_head_to_head_scoring_and_shares_full_ties():
         ],
         "prem_2025_26",
     )
-    assert [row["Team"] for row in points_for if row["Team"] in {"More PF", "Less PF"}] == [
-        "More PF", "Less PF"
-    ]
+    assert [
+        row["Team"] for row in points_for if row["Team"] in {"More PF", "Less PF"}
+    ] == ["More PF", "Less PF"]
 
     # Zulu and Able finish level through total points scored, but Zulu scored
     # more aggregate match points in their two direct fixtures.
@@ -164,11 +214,19 @@ def prem_double_round_robin():
         for away_id, away_name in teams:
             if home_id != away_id:
                 home_wins = home_id < away_id
-                matches.append(match(
-                    home_id, home_name, away_id, away_name,
-                    20 if home_wins else 10, 10 if home_wins else 20,
-                    3 if home_wins else 1, 1 if home_wins else 3, "League",
-                ))
+                matches.append(
+                    match(
+                        home_id,
+                        home_name,
+                        away_id,
+                        away_name,
+                        20 if home_wins else 10,
+                        10 if home_wins else 20,
+                        3 if home_wins else 1,
+                        1 if home_wins else 3,
+                        "League",
+                    )
+                )
     return matches
 
 
@@ -181,9 +239,7 @@ def test_prem_structure_qualification_and_semi_final_pairings():
     assert len(result["table"]) == 10
     assert all(row["P"] == 18 for row in result["table"])
     assert result["qualifiers"] == ("Team 01", "Team 02", "Team 03", "Team 04")
-    assert result["semi_finals"] == (
-        ("Team 01", "Team 04"), ("Team 02", "Team 03")
-    )
+    assert result["semi_finals"] == (("Team 01", "Team 04"), ("Team 02", "Team 03"))
 
 
 def test_prem_validation_rejects_an_incomplete_home_and_away_schedule():
@@ -198,10 +254,17 @@ def test_prem_validation_rejects_an_incomplete_home_and_away_schedule():
 def test_2025_26_rulesets_have_independent_identifiers_and_currently_same_result():
     matches = [match(1, "Alpha", 2, "Bravo", 31, 27, 4, 4)]
     assert set(RULESETS) == {
-        "prem_2025_26", "pwr_2025_26", "m6n", "w6n",
-        "wxv_global_2026", "wxv_challenger_2026", "nations_2026",
+        "prem_2025_26",
+        "pwr_2025_26",
+        "m6n",
+        "w6n",
+        "wxv_global_2026",
+        "wxv_challenger_2026",
+        "nations_2026",
     }
-    assert calculate_table(matches, "prem_2025_26") == calculate_table(matches, "pwr_2025_26")
+    assert calculate_table(matches, "prem_2025_26") == calculate_table(
+        matches, "pwr_2025_26"
+    )
 
 
 def test_new_standard_ruleset_can_be_added_with_one_database_row(service, connection):
@@ -214,8 +277,16 @@ def test_new_standard_ruleset_can_be_added_with_one_database_row(service, connec
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            "example_league_2027", "Example League (2027)", 5, 2, 0,
-            3, 1, 5, 1, '["competition_points","wins","points_for"]',
+            "example_league_2027",
+            "Example League (2027)",
+            5,
+            2,
+            0,
+            3,
+            1,
+            5,
+            1,
+            '["competition_points","wins","points_for"]',
         ),
     )
 
@@ -262,7 +333,9 @@ def test_wxv_rulesets_use_international_scoring_and_published_structures():
     assert challenger.competition.matches_per_team == 3
     assert global_series.scoring == challenger.scoring
     assert global_series.league_table.tie_breakers == (
-        "competition_points", "points_difference", "tries_for"
+        "competition_points",
+        "points_difference",
+        "tries_for",
     )
 
 
@@ -278,7 +351,10 @@ def test_nations_championship_ruleset_is_shared_by_both_geographic_series():
     assert ruleset.competition.matches_per_team == 3
     assert ruleset.scoring == RULESETS["wxv_global_2026"].scoring
     assert ruleset.league_table.tie_breakers == (
-        "competition_points", "wins", "points_difference", "tries_for"
+        "competition_points",
+        "wins",
+        "points_difference",
+        "tries_for",
     )
 
 
@@ -312,8 +388,23 @@ def test_table_csv_has_the_required_columns_and_rows():
     )
     rows = list(csv.DictReader(io.StringIO(table_to_csv(table))))
     assert list(rows[0]) == [
-        "Pos", "Team", "Country", "P", "W", "D", "L", "PF", "PA", "PD", "TF", "TA",
-        "TBP", "LBP", "GSBP", "BP", "Pts",
+        "Pos",
+        "Team",
+        "Country",
+        "P",
+        "W",
+        "D",
+        "L",
+        "PF",
+        "PA",
+        "PD",
+        "TF",
+        "TA",
+        "TBP",
+        "LBP",
+        "GSBP",
+        "BP",
+        "Pts",
     ]
     assert rows[0]["Team"] == "Alpha"
     assert rows[0]["Pts"] == "5"
@@ -336,7 +427,8 @@ def test_service_requires_ruleset_then_calculates_and_exports(service, core_reco
     )
     service.save_country(
         entity_id=core_records["leicester_country"],
-        name="Leicester Tigers", hemisphere="Northern",
+        name="Leicester Tigers",
+        hemisphere="Northern",
     )
     service.save_match(
         competition_id=core_records["competition"],
@@ -354,10 +446,15 @@ def test_service_requires_ruleset_then_calculates_and_exports(service, core_reco
     assert result["table"][0]["Country"] == "Bath"
     assert result["table"][0]["Pts"] == 5
     assert "Bath" in service.league_table_csv(core_records["competition"])
-    assert [row["Team"] for row in service.league_table(
+    assert [
+        row["Team"]
+        for row in service.league_table(core_records["competition"], "Northern")[
+            "table"
+        ]
+    ] == ["Leicester Tigers"]
+    assert "Bath" not in service.league_table_csv(
         core_records["competition"], "Northern"
-    )["table"]] == ["Leicester Tigers"]
-    assert "Bath" not in service.league_table_csv(core_records["competition"], "Northern")
+    )
 
 
 SIX_NATIONS_TEAMS = ("England", "France", "Ireland", "Italy", "Scotland", "Wales")
@@ -368,7 +465,11 @@ def six_nations_results(result_for_pair=None):
     results = []
     for home_id, home_name in enumerate(SIX_NATIONS_TEAMS, start=1):
         for away_id, away_name in list(enumerate(SIX_NATIONS_TEAMS, start=1))[home_id:]:
-            score = result_for_pair(home_name, away_name) if result_for_pair else (0, 0, 0, 0)
+            score = (
+                result_for_pair(home_name, away_name)
+                if result_for_pair
+                else (0, 0, 0, 0)
+            )
             results.append(match(home_id, home_name, away_id, away_name, *score))
     return results
 
@@ -384,9 +485,15 @@ def test_six_nations_rulesets_are_separate_complete_definitions():
     assert men.awards is not women.awards
     assert men.competition.team_count == women.competition.team_count == 6
     assert men.competition.matches_per_team == women.competition.matches_per_team == 5
-    assert men.scoring.grand_slam_bonus_points == women.scoring.grand_slam_bonus_points == 3
+    assert (
+        men.scoring.grand_slam_bonus_points
+        == women.scoring.grand_slam_bonus_points
+        == 3
+    )
     assert men.league_table.tie_breakers == (
-        "competition_points", "points_difference", "tries_for"
+        "competition_points",
+        "points_difference",
+        "tries_for",
     )
 
 

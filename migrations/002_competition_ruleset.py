@@ -2,7 +2,6 @@
 
 from yoyo import step
 
-
 steps = [
     step(
         "ALTER TABLE competitions ADD COLUMN ruleset TEXT",
