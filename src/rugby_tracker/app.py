@@ -2469,22 +2469,28 @@ def main() -> None:
     st.markdown(
         """
         <style>
-        div[role="radiogroup"] {
+        .st-key-main_navigation [role="radiogroup"] {
             gap: 0;
             border-bottom: 1px solid rgba(128, 128, 128, 0.35);
             margin-bottom: 1.25rem;
         }
-        div[role="radiogroup"] > label {
+        .st-key-main_navigation [role="radiogroup"] label {
             padding: 0.55rem 0.9rem 0.65rem;
             border-radius: 0.45rem 0.45rem 0 0;
         }
-        div[role="radiogroup"] > label[data-selected="true"] {
+        .st-key-main_navigation [role="radiogroup"] label:has(input:checked) {
             background: rgba(128, 128, 128, 0.13);
             border-bottom: 3px solid #ff4b4b;
             margin-bottom: -1px;
         }
-        label[data-testid="stRadioOption"] > div > div > div:first-child {
+        .st-key-main_navigation [role="radiogroup"] > label > div > div > div:first-child,
+        .st-key-main_navigation [data-testid="stRadioGroup"]
+            > div > label[data-testid="stRadioOption"] > div > div:first-child {
             display: none;
+        }
+        .st-key-main_navigation [role="radiogroup"] label:has(input:focus-visible) {
+            outline: 2px solid var(--st-primary-color, #ff4b4b);
+            outline-offset: -2px;
         }
         </style>
         """,
@@ -2507,6 +2513,7 @@ def main() -> None:
         ),
         horizontal=True,
         label_visibility="collapsed",
+        key="main_navigation",
     )
     _show_notice()
     connection = connect()
