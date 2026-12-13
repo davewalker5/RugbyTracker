@@ -1,4 +1,4 @@
-name: Plate Library Tests
+name: Rugby Tracker Tests
 
 on:
   pull_request:
